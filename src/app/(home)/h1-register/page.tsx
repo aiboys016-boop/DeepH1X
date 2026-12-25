@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
+import { formatEntryTime } from "@/lib/register-checks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -220,7 +221,7 @@ export default function RegisterPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>(a) Serial</TableHead>
-                <TableHead>(b) Date</TableHead>
+                <TableHead>(b) Date · Entry time</TableHead>
                 <TableHead>(c) Prescriber</TableHead>
                 <TableHead>(d) Patient</TableHead>
                 <TableHead>(e) Drug · Qty</TableHead>
@@ -242,7 +243,10 @@ export default function RegisterPage() {
               {filtered.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell className="font-mono text-xs font-semibold">{e.serial_no}</TableCell>
-                  <TableCell>{e.supply_date}</TableCell>
+                  <TableCell>
+                    {e.supply_date}
+                    <span className="block font-mono text-[11px] text-muted-foreground">{formatEntryTime(e.created_at)}</span>
+                  </TableCell>
                   <TableCell>
                     {e.prescriber_name}
                     <span className="block text-xs text-muted-foreground">{e.prescriber_address}</span>

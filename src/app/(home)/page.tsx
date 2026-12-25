@@ -74,6 +74,7 @@ export default function DashboardPage() {
     { title: t("qaNewEntry"), desc: t("qaNewEntryDesc"), href: "/entry", icon: PlusCircle, bg: "bg-teal-50 text-teal-700" },
     { title: t("qaX"), desc: t("qaXDesc"), href: "/xstock", icon: Scale, bg: "bg-rose-50 text-rose-700" },
     { title: t("qaPrint"), desc: t("qaPrintDesc"), href: "/print", icon: Printer, bg: "bg-amber-50 text-amber-700" },
+    { title: "Owner check", desc: "Batch, reg. no., gaps, backdating", href: "/owner", icon: AlertTriangle, bg: "bg-red-50 text-red-700" },
     { title: t("qaGap"), desc: t("qaGapDesc"), href: "/h1-register", icon: Eye, bg: "bg-green-50 text-green-700" },
   ];
 

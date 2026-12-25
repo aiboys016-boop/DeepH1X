@@ -9,6 +9,7 @@ import useAuth from "@/hooks/use-auth";
 import { useRegisters, type NewH1Entry } from "@/hooks/useRegisters";
 import { useLanguage } from "@/lib/i18n";
 import { detectSchedule, retentionUntil } from "@/lib/compliance";
+import { patientSuggestions, prescriberRegError } from "@/lib/register-checks";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +50,7 @@ const initialForm: FormState = {
 
 const REQUIRED: Array<keyof FormState> = [
   "brand_name", "qty_supplied", "supply_date",
-  "prescriber_name", "prescriber_address",
+  "prescriber_name", "prescriber_address", "prescriber_reg_no",
   "patient_name", "patient_address",
   "manufacturer", "batch_no", "expiry_month",
 ];
@@ -70,6 +71,13 @@ export default function EntryPage() {
   const detected = useMemo(() => detectSchedule(form.brand_name), [form.brand_name]);
   const year = new Date(form.supply_date + "T00:00:00").getFullYear();
   const nextSerial = registers.nextSerial(year);
+  const patientHits = useMemo(() => {
+    const exact = registers.h1Entries.some(
+      (e) => e.patient_name.trim().toLowerCase() === form.patient_name.trim().toLowerCase() &&
+        e.patient_address.trim().toLowerCase() === form.patient_address.trim().toLowerCase()
+    );
+    return exact && form.patient_name.trim() ? [] : patientSuggestions(registers.h1Entries, form.patient_name);
+  }, [form.patient_name, form.patient_address, registers.h1Entries]);
   const suggestions = useMemo(() => {
     const q = form.brand_name.trim().toLowerCase();
     if (!q) return [];
@@ -95,6 +103,8 @@ export default function EntryPage() {
       const value = String(form[key] ?? "").trim();
       if (!value) next[key] = "Required (Rule 65(3)(1))";
     }
+    const regError = prescriberRegError(form.prescriber_reg_no);
+    if (regError) next.prescriber_reg_no = regError;
     if (form.qty_supplied && Number(form.qty_supplied) <= 0) {
       next.qty_supplied = "Quantity must be greater than 0";
     }
@@ -307,8 +317,9 @@ export default function EntryPage() {
                 {fieldError("prescriber_name")}
               </div>
               <div>
-                <Label htmlFor="regno">{t("lblPrescriberReg")}</Label>
-                <Input id="regno" className="mt-1.5" placeholder="UPMC-45231" value={form.prescriber_reg_no} onChange={set("prescriber_reg_no")} />
+                <Label htmlFor="regno">{t("lblPrescriberReg")} <span className="text-destructive">*</span></Label>
+                <Input id="regno" className={`mt-1.5 ${errors.prescriber_reg_no ? "border-destructive" : ""}`} placeholder="UPMC-45231" value={form.prescriber_reg_no} onChange={set("prescriber_reg_no")} />
+                {fieldError("prescriber_reg_no")}
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="paddr">{t("lblPrescriberAddress")} <span className="text-destructive">*</span></Label>
@@ -329,8 +340,37 @@ export default function EntryPage() {
             <CardContent className="space-y-4">
               <div>
                 <Label htmlFor="patient">{t("lblPatientName")} <span className="text-destructive">*</span></Label>
-                <Input id="patient" className={`mt-1.5 ${errors.patient_name ? "border-destructive" : ""}`} value={form.patient_name} onChange={set("patient_name")} />
+                <Input id="patient" className={`mt-1.5 ${errors.patient_name ? "border-destructive" : ""}`} value={form.patient_name} onChange={set("patient_name")} autoComplete="off" />
                 {fieldError("patient_name")}
+                {patientHits.length > 0 && (
+                  <div className="mt-2 overflow-hidden rounded-lg border bg-muted/30">
+                    <p className="px-3 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Pehle ke patient — tap karke bharein</p>
+                    {patientHits.map((p) => (
+                      <button
+                        key={`${p.patient_name}|${p.patient_address}`}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                        onClick={() => {
+                          setForm((f) => ({
+                            ...f,
+                            patient_name: p.patient_name,
+                            patient_address: p.patient_address,
+                            prescriber_name: p.prescriber_name,
+                            prescriber_address: p.prescriber_address,
+                            prescriber_reg_no: p.prescriber_reg_no ?? "",
+                          }));
+                          setErrors((er) => ({ ...er, patient_name: undefined, patient_address: undefined, prescriber_name: undefined, prescriber_address: undefined, prescriber_reg_no: undefined }));
+                        }}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{p.patient_name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{p.patient_address} · {p.prescriber_name}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{p.visits} baar</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div>
                 <Label htmlFor="pataddr">{t("lblPatientAddress")} <span className="text-destructive">*</span></Label>

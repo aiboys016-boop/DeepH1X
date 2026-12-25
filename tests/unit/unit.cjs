@@ -4,6 +4,8 @@ const path = require("node:path");
 const dir = process.argv[2];
 const { isFatalSyncError } = require(path.join(dir, "lib", "powersync", "sync-errors.js"));
 const { localIsoDate, monthStartIsoDate } = require(path.join(dir, "lib", "local-date.js"));
+const compliance = require(path.join(dir, "lib", "compliance.js"));
+const rc = require(path.join(dir, "lib", "register-checks.js"));
 
 let passed = 0;
 function t(name, fn) { fn(); passed++; console.log("PASS", name); }
@@ -26,5 +28,78 @@ t("local date is 24 Dec at 00:30 IST (not UTC 23 Dec)", () => {
 });
 t("local date pads single digits", () => assert.equal(localIsoDate(new Date(2026, 0, 5, 12)), "2026-01-05"));
 t("month start is first of local month", () => assert.equal(monthStartIsoDate(new Date(2026, 11, 24)), "2026-12-01"));
+
+// --- retention date (Rule 65(3)(h), 3 years) ---
+t("retention date keeps the same calendar day in IST (was off by one)", () => {
+  assert.equal(compliance.retentionUntil("2026-12-24", 3), "2029-12-24");
+});
+t("retention date on leap day rolls to 1 Mar (keeps records longer = safe side)", () => {
+  assert.equal(compliance.retentionUntil("2028-02-29", 3), "2031-03-01");
+});
+
+// --- owner checks ---
+const base = { prescriber_address: "A", brand_name: "Cefixime 200", qty_supplied: 1, patient_address: "P", prescriber_name: "Dr X", patient_name: "Test One" };
+const rows = [
+  { ...base, serial_no: "H1-2026-0001", supply_date: "2026-12-01", created_at: "2026-12-01T10:00:00+05:30", batch_no: "B1", prescriber_reg_no: "R1" },
+  { ...base, serial_no: "H1-2026-0003", supply_date: "2026-12-03", created_at: "2026-12-03T10:00:00+05:30", batch_no: "", prescriber_reg_no: null },
+  { ...base, serial_no: "H1-2026-0004", supply_date: "2026-12-02", created_at: "2026-12-10T10:00:00+05:30", batch_no: "B2", prescriber_reg_no: "R2" },
+];
+t("owner: finds missing batch", () => {
+  const i = rc.ownerIssues(rows, 2026).find((x) => x.id === "missing_batch");
+  assert.deepEqual(i.serials, ["H1-2026-0003"]);
+});
+t("owner: finds missing doctor reg no", () => {
+  const i = rc.ownerIssues(rows, 2026).find((x) => x.id === "missing_reg_no");
+  assert.deepEqual(i.serials, ["H1-2026-0003"]);
+});
+t("owner: finds serial gap 0002", () => {
+  const i = rc.ownerIssues(rows, 2026).find((x) => x.id === "serial_gap");
+  assert.deepEqual(i.serials, ["H1-2026-0002"]);
+});
+t("owner: finds backdated entry (entered 8 days after supply)", () => {
+  const i = rc.ownerIssues(rows, 2026).find((x) => x.id === "backdated");
+  assert.deepEqual(i.serials, ["H1-2026-0004"]);
+});
+t("owner: other year is ignored for year-scoped checks", () => {
+  const i = rc.ownerIssues(rows, 2025).find((x) => x.id === "missing_batch");
+  assert.equal(i.count, 0);
+});
+t("owner: retention warning fires for an entry whose 3 years end in 10 days", () => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 3);
+  d.setDate(d.getDate() + 10);
+  const near = { ...base, serial_no: "H1-2023-0001", supply_date: localIsoDate(d), created_at: null, batch_no: "B", prescriber_reg_no: "R" };
+  const far = { ...near, serial_no: "H1-2023-0002", supply_date: localIsoDate(new Date(Date.now() - 200 * 86400000)) };
+  const i = rc.ownerIssues([near, far], 2023).find((x) => x.id === "retention_soon");
+  assert.deepEqual(i.serials, ["H1-2023-0001"]);
+});
+
+// --- repeat patient autofill ---
+t("autofill: empty query gives no suggestions", () => assert.deepEqual(rc.patientSuggestions(rows, "  "), []));
+t("autofill: matches case-insensitively and counts visits", () => {
+  // all 3 fixture rows are the same patient+address, plus one more = 4 visits
+  const s = rc.patientSuggestions([...rows, { ...rows[0] }], "test");
+  assert.equal(s.length, 1);
+  assert.equal(s[0].visits, rows.length + 1);
+  assert.equal(s[0].patient_name, "Test One");
+});
+t("autofill: different address = different patient", () => {
+  const s = rc.patientSuggestions([...rows, { ...rows[0], patient_address: "Other" }], "Test");
+  assert.equal(s.length, 2);
+});
+
+// --- entry time and reg no ---
+t("entry time shows HH:MM in local time (IST)", () => {
+  assert.equal(rc.formatEntryTime(new Date(2026, 11, 24, 9, 5).toISOString()), "09:05");
+});
+t("entry time is dash when missing or invalid", () => {
+  assert.equal(rc.formatEntryTime(null), "—");
+  assert.equal(rc.formatEntryTime("not a date"), "—");
+});
+t("prescriber reg no is required (blank and spaces rejected)", () => {
+  assert.ok(rc.prescriberRegError("") !== null);
+  assert.ok(rc.prescriberRegError("   ") !== null);
+  assert.equal(rc.prescriberRegError(" UPMC-1 "), null);
+});
 
 console.log(`\n${passed} unit checks passed`);

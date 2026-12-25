@@ -1,3 +1,4 @@
+import { localIsoDate } from "./local-date";
 // Compliance reference data — Drugs & Cosmetics Rules, 1945 (Rule 65).
 // Lists are versioned by gazette notification and effective date, never
 // hard-coded into UI logic. Verified 23 Dec 2026 (Indian Kanoon / CDSCO / PIB).
@@ -96,9 +97,11 @@ export function xCount(): number {
 export const RETENTION_YEARS = { H1: 3, X_REGISTER: 2, X_RX_COPY: 2 } as const;
 
 export function retentionUntil(fromISO: string, years: number): string {
+  // Format with local calendar parts. toISOString() is UTC: for IST (UTC+5:30)
+  // local midnight is the previous day in UTC, which shifted the date by one day.
   const d = new Date(fromISO + "T00:00:00");
   d.setFullYear(d.getFullYear() + years);
-  return d.toISOString().slice(0, 10);
+  return localIsoDate(d);
 }
 
 export function daysLeft(untilISO: string): number {

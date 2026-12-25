@@ -3,7 +3,7 @@
 # Usage: bash tests/unit/run-unit.sh   (from the project root)
 set -euo pipefail
 OUT=$(mktemp -d)
-pnpm exec tsc src/lib/powersync/sync-errors.ts src/lib/local-date.ts --rootDir src \
+pnpm exec tsc src/lib/powersync/sync-errors.ts src/lib/local-date.ts src/lib/compliance.ts src/lib/register-checks.ts --rootDir src \
   --outDir "$OUT" --module commonjs --target es2020 --skipLibCheck >/dev/null
 TZ=Asia/Kolkata node tests/unit/unit.cjs "$OUT"
 rm -rf "$OUT"

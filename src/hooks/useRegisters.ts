@@ -1,6 +1,7 @@
 "use client";
 
 import { localIsoDate } from "@/lib/local-date";
+import { prescriberRegError } from "@/lib/register-checks";
 import { useCallback, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
@@ -150,6 +151,11 @@ export function useRegisters(pharmacyId: string | undefined) {
   const addH1Entry = useCallback(
     async (values: NewH1Entry): Promise<H1EntriesTable> => {
       if (!pharmacyId) throw new Error("No pharmacy selected");
+      // Guard here too, not only in the form: the register must never get a
+      // prescriber without a registration number, whatever the caller does.
+      const regError = prescriberRegError(values.prescriber_reg_no);
+      if (regError) throw new Error(regError);
+      if (!(values.batch_no ?? "").trim()) throw new Error("Batch number mandatory hai.");
       const year = new Date(values.supply_date + "T00:00:00").getFullYear();
       const serial_no = nextSerial(year);
       const row: H1EntriesTable = {
