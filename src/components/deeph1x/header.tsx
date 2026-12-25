@@ -32,17 +32,17 @@ export default function Header() {
   const paths = pathname.split("/").filter(Boolean);
 
   return (
-    <div className="flex items-center gap-2 px-4 py-2">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-4 print:hidden">
       <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-2 h-4" />
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
+      <Separator orientation="vertical" className="mr-1 h-4" />
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
+          <BreadcrumbItem className="hidden sm:inline-flex">
             <BreadcrumbLink asChild>
               <Link href="/">{t("home")}</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
-          {paths.length > 0 && <BreadcrumbSeparator className="hidden md:block" />}
+          {paths.length > 0 && <BreadcrumbSeparator className="hidden sm:block" />}
           {paths.map((segment, index) => {
             const isLast = index === paths.length - 1;
             const key = LABELS[segment];
@@ -50,9 +50,9 @@ export default function Header() {
             const href = "/" + paths.slice(0, index + 1).join("/");
             return (
               <React.Fragment key={href}>
-                <BreadcrumbItem className={index > 0 ? "hidden md:block" : ""}>
+                <BreadcrumbItem className={index > 0 ? "hidden md:block" : "min-w-0"}>
                   {isLast ? (
-                    <BreadcrumbPage>{label}</BreadcrumbPage>
+                    <BreadcrumbPage className="truncate font-semibold">{label}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink asChild>
                       <Link href={href}>{label}</Link>
@@ -65,27 +65,27 @@ export default function Header() {
           })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <div className="hidden sm:block">
           <ConnectionStatusBadge />
         </div>
-        <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label="Language">
-        <button
-          type="button"
-          onClick={() => setLang("en")}
-          className={`rounded-md px-2.5 py-1 text-xs font-semibold ${lang === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          EN
-        </button>
-        <button
-          type="button"
-          onClick={() => setLang("hi")}
-          className={`rounded-md px-2.5 py-1 text-xs font-semibold ${lang === "hi" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          हिंदी
-        </button>
+        <div className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5" role="group" aria-label="Language">
+          <button
+            type="button"
+            onClick={() => setLang("en")}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${lang === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang("hi")}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${lang === "hi" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+          >
+            हिंदी
+          </button>
         </div>
       </div>
-    </div>
+    </header>
   );
 }

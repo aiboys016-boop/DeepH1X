@@ -26,6 +26,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarSeparator,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import useAuth from "@/hooks/use-auth";
@@ -45,8 +46,10 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { currentUser, currentPharmacy, role, logout } = useAuth();
   const { t } = useLanguage();
+  const { setOpenMobile } = useSidebar();
 
   const isActive = (url: string) => pathname === url;
+  const closeMobile = () => setOpenMobile(false);
 
   return (
     <Sidebar variant="inset" collapsible="icon">
@@ -67,6 +70,7 @@ export function AppSidebar() {
         {/* Pharmacy switcher -> edit in Settings */}
         <Link
           href="/settings"
+          onClick={closeMobile}
           className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm transition-colors hover:border-primary/50 group-data-[collapsible=icon]:hidden"
           title={t("navSettings")}
         >
@@ -94,10 +98,10 @@ export function AppSidebar() {
                   isActive={isActive(item.url)}
                   tooltip={t(item.key)}
                 >
-                  <a href={item.url}>
+                  <Link href={item.url} onClick={closeMobile}>
                     <item.icon className={`h-4 w-4 ${item.color}`} />
                     <span>{t(item.key)}</span>
-                  </a>
+                  </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
@@ -109,11 +113,11 @@ export function AppSidebar() {
           <SidebarGroupLabel>Owner</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={isActive(OWNER_NAV.url)} tooltip={OWNER_NAV.label}>
-                <a href={OWNER_NAV.url}>
+              <SidebarMenuButton asChild isActive={isActive(OWNER_NAV.url)} tooltip={t("navOwner")}>
+                <Link href={OWNER_NAV.url} onClick={closeMobile}>
                   <OWNER_NAV.icon className={`h-4 w-4 ${OWNER_NAV.color}`} />
-                  <span>{OWNER_NAV.label}</span>
-                </a>
+                  <span>{t("navOwner")}</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -125,7 +129,7 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname === "/"} tooltip={t("navDashboard")}>
-                <Link href="/">
+                <Link href="/" onClick={closeMobile}>
                   <BarChart3 className="h-4 w-4 text-violet-600" />
                   <span>{t("navDashboard")}</span>
                 </Link>
@@ -133,7 +137,7 @@ export function AppSidebar() {
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={isActive("/guide")} tooltip={t("navGuide")}>
-                <Link href="/guide">
+                <Link href="/guide" onClick={closeMobile}>
                   <HelpCircle className="h-4 w-4 text-sky-600" />
                   <span>{t("navGuide")}</span>
                 </Link>
@@ -141,7 +145,7 @@ export function AppSidebar() {
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip={t("navSettings")}>
-                <Link href="/settings">
+                <Link href="/settings" onClick={closeMobile}>
                   <Settings className="h-4 w-4 text-slate-600" />
                   <span>{t("navSettings")}</span>
                 </Link>

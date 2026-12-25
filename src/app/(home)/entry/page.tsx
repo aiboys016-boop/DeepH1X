@@ -524,7 +524,7 @@ export default function EntryPage() {
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-30 -mx-6 mt-6 flex flex-wrap items-center gap-2 border-t bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur sm:bottom-4 sm:mx-0 sm:gap-4 sm:rounded-xl sm:border sm:px-4 sm:py-3">
+      <div className="sticky bottom-14 z-30 -mx-6 mt-6 flex flex-wrap items-center gap-2 border-t bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur md:bottom-4 md:mx-0 md:gap-4 md:rounded-xl md:border md:px-4 md:py-3">
         <div className="hidden min-w-[200px] flex-1 sm:block">
           <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("serialPending")}</p>
           <p className="font-mono text-sm font-bold">

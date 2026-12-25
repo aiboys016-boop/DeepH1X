@@ -7,6 +7,7 @@ import { Toaster } from "react-hot-toast";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/deeph1x/app-sidebar";
 import Header from "@/components/deeph1x/header";
+import MobileNav from "@/components/deeph1x/mobile-nav";
 import { LanguageProvider } from "@/lib/i18n";
 import PrescriptionSync from "@/components/deeph1x/prescription-sync";
 import SyncRejectionsBanner from "@/components/deeph1x/sync-rejections-banner";
@@ -38,7 +39,8 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
         <Header />
         <PrescriptionSync />
         <SyncRejectionsBanner />
-        {children}
+        <div className="flex-1 pb-20 md:pb-0">{children}</div>
+        <MobileNav />
         <Toaster position="top-right" />
       </SidebarInset>
     </SidebarProvider>
