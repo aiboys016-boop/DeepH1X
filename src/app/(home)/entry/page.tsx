@@ -228,7 +228,7 @@ export default function EntryPage() {
       )}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {/* 1 — Drug, Quantity & Date */}
           <Card>
             <CardHeader>
@@ -504,10 +504,10 @@ export default function EntryPage() {
                 </p>
               </div>
               <div className="space-y-2 border-t pt-3 text-sm">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-muted-foreground">{t("rxPhotoTitle")}</span>
                   <Badge variant={photo ? "secondary" : "outline"} className={photo ? "text-emerald-700" : ""}>
-                    {photo ? t("chkPhotoOn") : t("chkPhotoOff")}
+                    {photo ? "Attached" : "Optional"}
                   </Badge>
                 </div>
                 <div className="flex items-center justify-between">
