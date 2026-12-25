@@ -2,6 +2,7 @@
 
 import { localIsoDate } from "@/lib/local-date";
 import { prescriberRegError } from "@/lib/register-checks";
+import { can, type Role } from "@/lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
@@ -73,7 +74,7 @@ export interface NewXEntry {
 }
 
 /** Data access for H1 / X registers over the local PowerSync DB. */
-export function useRegisters(pharmacyId: string | undefined) {
+export function useRegisters(pharmacyId: string | undefined, role?: Role) {
   const { db, isReady } = usePowerSync();
   const [h1Entries, setH1Entries] = useState<H1EntriesTable[]>([]);
   const [xEntries, setXEntries] = useState<XEntriesTable[]>([]);
@@ -151,6 +152,9 @@ export function useRegisters(pharmacyId: string | undefined) {
   const addH1Entry = useCallback(
     async (values: NewH1Entry): Promise<H1EntriesTable> => {
       if (!pharmacyId) throw new Error("No pharmacy selected");
+      if (role !== undefined && !can(role, "register.write")) {
+        throw new Error("Aapke role se H1 register mein entry allowed nahi hai (sirf Pharmacist / Owner).");
+      }
       // Guard here too, not only in the form: the register must never get a
       // prescriber without a registration number, whatever the caller does.
       const regError = prescriberRegError(values.prescriber_reg_no);
@@ -199,12 +203,15 @@ export function useRegisters(pharmacyId: string | undefined) {
       await refresh();
       return row;
     },
-    [db, pharmacyId, nextSerial, refresh]
+    [db, pharmacyId, nextSerial, refresh, role]
   );
 
   const addXEntry = useCallback(
     async (values: NewXEntry): Promise<XEntriesTable> => {
       if (!pharmacyId) throw new Error("No pharmacy selected");
+      if (role !== undefined && !can(role, "register.write")) {
+        throw new Error("Aapke role se X register mein entry allowed nahi hai (sirf Pharmacist / Owner).");
+      }
       if (values.entry_type === "supplied") {
         const { closing } = balanceFor(values.drug_name);
         if ((values.qty_supplied ?? 0) > closing) {
@@ -273,7 +280,7 @@ export function useRegisters(pharmacyId: string | undefined) {
       await refresh();
       return row;
     },
-    [db, pharmacyId, balanceFor, refresh]
+    [db, pharmacyId, balanceFor, refresh, role]
   );
 
   /** H1 entries whose 3-year retention (Rule 65(3)(h)) ends within `withinDays`. */

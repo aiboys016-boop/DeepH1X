@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Lock } from "lucide-react";
+import { can, ROLE_LABEL } from "@/lib/roles";
 import useAuth from "@/hooks/use-auth";
 import { useRegisters } from "@/hooks/useRegisters";
 import { ownerIssues, type OwnerIssue } from "@/lib/register-checks";
@@ -34,8 +35,26 @@ const LABELS: Record<OwnerIssue["id"], { title: string; fix: string }> = {
 };
 
 export default function OwnerPage() {
-  const { currentPharmacy } = useAuth();
-  const registers = useRegisters(currentPharmacy?.id);
+  const { currentPharmacy, role, loading } = useAuth();
+  const registers = useRegisters(currentPharmacy?.id, role);
+  if (!loading && !can(role, "owner.view")) {
+    return (
+      <main className="p-6">
+        <Card>
+          <CardContent className="flex items-start gap-3 py-6">
+            <Lock className="mt-0.5 h-5 w-5 text-amber-700" />
+            <div>
+              <p className="font-semibold">Yeh page sirf Owner ke liye hai.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Aapka role: {ROLE_LABEL[role]}. Owner check mein batch, doctor reg. no. aur retention ki list hoti hai. Owner se access lein.
+              </p>
+              <Button asChild variant="outline" className="mt-4"><Link href="/h1-register">Register kholen</Link></Button>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
   const year = new Date().getFullYear();
   const issues = ownerIssues(registers.h1Entries, year);
   const total = issues.reduce((s, i) => s + i.count, 0);

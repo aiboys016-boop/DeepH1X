@@ -4,6 +4,7 @@ import { localIsoDate } from "@/lib/local-date";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, PlusCircle, Printer } from "lucide-react";
+import { can } from "@/lib/roles";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
@@ -60,9 +61,10 @@ const initialForm: XForm = {
 
 export default function XStockPage() {
   const router = useRouter();
-  const { currentPharmacy, currentUser } = useAuth();
+  const { currentPharmacy, currentUser, role } = useAuth();
+  const canWrite = can(role, "register.write");
   const { t } = useLanguage();
-  const registers = useRegisters(currentPharmacy?.id);
+  const registers = useRegisters(currentPharmacy?.id, role);
   const [selectedDrug, setSelectedDrug] = useState<string>("Ketamine HCl 50 mg/ml");
   const [type, setType] = useState<"received" | "supplied">("received");
   const [supplyType, setSupplyType] = useState<"retail" | "written_order">("retail");
@@ -140,6 +142,12 @@ export default function XStockPage() {
 
   return (
     <main className="p-6">
+      {!canWrite && (
+        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <p><strong>View only.</strong> Aapka role Cashier hai. X Stock entry sirf Registered Pharmacist ya Owner kar sakta hai.</p>
+        </div>
+      )}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{t("xTitle")}</h1>
@@ -455,7 +463,7 @@ export default function XStockPage() {
             </div>
           </div>
 
-          <Button disabled={saving} onClick={save} className="sm:max-w-xs">
+          <Button disabled={saving || !canWrite} onClick={save} className="sm:max-w-xs">
             {saving ? t("xRecording") : t("xRecordEntry")}
           </Button>
         </CardContent>

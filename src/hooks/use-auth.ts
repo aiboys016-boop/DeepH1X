@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
+import { resolveRole, type Role } from "@/lib/roles";
 
 export interface CurrentUser {
   id: string;
@@ -21,13 +22,14 @@ export interface CurrentPharmacy {
 /**
  * Auth + pharmacy session. Session lives in localStorage (deeph1x-auth),
  * so the client-side guard in (home)/layout works in top-level windows
- * and preview iframes alike. Pharmacy comes from the local PowerSync DB.
+ * and preview iframes alike. Pharmacy and role come from the local PowerSync DB.
  */
 export default function useAuth() {
   const router = useRouter();
   const { db, isReady } = usePowerSync();
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [currentPharmacy, setCurrentPharmacy] = useState<CurrentPharmacy | null>(null);
+  const [role, setRole] = useState<Role>("none");
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -38,6 +40,7 @@ export default function useAuth() {
     if (!session?.user) {
       setCurrentUser(null);
       setCurrentPharmacy(null);
+      setRole("none");
       setLoading(false);
       return;
     }
@@ -54,36 +57,40 @@ export default function useAuth() {
           .selectAll()
           .where("id", "=", session.user.id)
           .executeTakeFirst();
-        const pharmacyId = profile?.default_pharmacy_id;
-        if (pharmacyId) {
-          const pharmacy = await db
-            .selectFrom("pharmacies")
+
+        // Pharmacy: the user's default, else the first one (demo seed path).
+        let pharmacy = profile?.default_pharmacy_id
+          ? await db.selectFrom("pharmacies").selectAll().where("id", "=", profile.default_pharmacy_id).executeTakeFirst()
+          : undefined;
+        if (!pharmacy) {
+          pharmacy = await db.selectFrom("pharmacies").selectAll().orderBy("created_at", "asc").executeTakeFirst();
+        }
+
+        if (pharmacy) {
+          setCurrentPharmacy({
+            id: pharmacy.id,
+            name: pharmacy.name ?? "My Pharmacy",
+            license_number: pharmacy.license_number,
+            city: pharmacy.city,
+          });
+
+          const membership = await db
+            .selectFrom("pharmacy_members")
             .selectAll()
-            .where("id", "=", pharmacyId)
+            .where("pharmacy_id", "=", pharmacy.id)
+            .where("user_id", "=", session.user.id)
             .executeTakeFirst();
-          if (pharmacy) {
-            setCurrentPharmacy({
-              id: pharmacy.id,
-              name: pharmacy.name ?? "My Pharmacy",
-              license_number: pharmacy.license_number,
-              city: pharmacy.city,
-            });
-          }
+
+          setRole(
+            resolveRole({
+              isPharmacyOwner: pharmacy.owner_id === session.user.id,
+              membershipRole: membership?.role ?? null,
+              membershipActive: membership?.is_active ?? null,
+            })
+          );
         } else {
-          // Fallback: first pharmacy owned by this user (demo seed path).
-          const pharmacy = await db
-            .selectFrom("pharmacies")
-            .selectAll()
-            .orderBy("created_at", "asc")
-            .executeTakeFirst();
-          if (pharmacy) {
-            setCurrentPharmacy({
-              id: pharmacy.id,
-              name: pharmacy.name ?? "My Pharmacy",
-              license_number: pharmacy.license_number,
-              city: pharmacy.city,
-            });
-          }
+          setCurrentPharmacy(null);
+          setRole("none");
         }
       } catch (err) {
         console.warn("Pharmacy lookup failed:", err);
@@ -101,5 +108,5 @@ export default function useAuth() {
     router.replace("/login");
   }, [router]);
 
-  return { currentUser, currentPharmacy, loading, logout, refresh };
+  return { currentUser, currentPharmacy, role, loading, logout, refresh };
 }

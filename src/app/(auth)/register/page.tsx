@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 
+
+import { passwordProblem } from "@/lib/password";
+
 export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -19,6 +22,11 @@ export default function RegisterPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const pwError = passwordProblem(password);
+    if (pwError) {
+      setError(pwError);
+      return;
+    }
     setBusy(true);
     setError(null);
     const client = getSupabaseBrowserClient();
@@ -55,7 +63,8 @@ export default function RegisterPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" autoComplete="new-password" placeholder="Min. 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+            <Input id="password" type="password" autoComplete="new-password" placeholder="Min. 8 characters, letters + numbers" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+            <p className="text-xs text-muted-foreground">Kam se kam 8 characters, aur ek letter aur ek number.</p>
           </div>
           {error && (
             <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">

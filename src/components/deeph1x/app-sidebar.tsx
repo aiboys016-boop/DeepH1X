@@ -28,6 +28,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
+import { can } from "@/lib/roles";
 
 const REGISTER_NAV = [
   { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-600" },
@@ -40,7 +41,7 @@ const OWNER_NAV = { url: "/owner", label: "Owner check", icon: AlertTriangle, co
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { currentUser, currentPharmacy, logout } = useAuth();
+  const { currentUser, currentPharmacy, role, logout } = useAuth();
   const { t } = useLanguage();
 
   const isActive = (url: string) => pathname === url;
@@ -100,6 +101,7 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarGroup>
 
+        {can(role, "owner.view") && (
         <SidebarGroup>
           <SidebarGroupLabel>Owner</SidebarGroupLabel>
           <SidebarMenu>
@@ -113,6 +115,7 @@ export function AppSidebar() {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
+        )}
 
         <SidebarGroup>
           <SidebarGroupLabel>{t("navOverviewGroup")}</SidebarGroupLabel>

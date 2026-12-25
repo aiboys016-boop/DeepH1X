@@ -6,6 +6,7 @@ const { isFatalSyncError } = require(path.join(dir, "lib", "powersync", "sync-er
 const { localIsoDate, monthStartIsoDate } = require(path.join(dir, "lib", "local-date.js"));
 const compliance = require(path.join(dir, "lib", "compliance.js"));
 const rc = require(path.join(dir, "lib", "register-checks.js"));
+const roles = require(path.join(dir, "lib", "roles.js"));
 
 let passed = 0;
 function t(name, fn) { fn(); passed++; console.log("PASS", name); }
@@ -121,6 +122,43 @@ t("Phentermine is not Schedule X", () => {
 });
 t("unknown drug is not detected", () => {
   assert.equal(compliance.detectSchedule("Paracetamol 500 mg"), null);
+});
+
+// --- roles (who may do what) ---
+t("owner can view owner check and write register", () => {
+  assert.equal(roles.can("owner", "owner.view"), true);
+  assert.equal(roles.can("owner", "register.write"), true);
+});
+t("pharmacist can write register but cannot open owner check", () => {
+  assert.equal(roles.can("pharmacist", "register.write"), true);
+  assert.equal(roles.can("pharmacist", "owner.view"), false);
+});
+t("cashier is view/print only", () => {
+  assert.equal(roles.can("cashier", "view"), true);
+  assert.equal(roles.can("cashier", "print"), true);
+  assert.equal(roles.can("cashier", "register.write"), false);
+  assert.equal(roles.can("cashier", "owner.view"), false);
+});
+t("no role / unknown role denies everything", () => {
+  assert.equal(roles.can(null, "view"), false);
+  assert.equal(roles.can(undefined, "view"), false);
+  assert.equal(roles.can("none", "view"), false);
+});
+t("pharmacy owner_id user is owner even with a pharmacist membership row", () => {
+  assert.equal(roles.resolveRole({ isPharmacyOwner: true, membershipRole: "pharmacist", membershipActive: 1 }), "owner");
+});
+t("membership role is used when not the owner", () => {
+  assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: "cashier", membershipActive: 1 }), "cashier");
+  assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: "pharmacist", membershipActive: 1 }), "pharmacist");
+});
+t("inactive membership denies access (deny by default)", () => {
+  assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: "pharmacist", membershipActive: 0 }), "none");
+});
+t("no membership row denies access", () => {
+  assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: null, membershipActive: null }), "none");
+});
+t("unknown role string is denied", () => {
+  assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: "admin", membershipActive: 1 }), "none");
 });
 
 console.log(`\n${passed} unit checks passed`);

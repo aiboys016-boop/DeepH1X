@@ -10,6 +10,7 @@ import { useRegisters, type NewH1Entry } from "@/hooks/useRegisters";
 import { useLanguage } from "@/lib/i18n";
 import { detectSchedule, retentionUntil } from "@/lib/compliance";
 import { patientSuggestions, prescriberRegError } from "@/lib/register-checks";
+import { can } from "@/lib/roles";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,9 +58,10 @@ const REQUIRED: Array<keyof FormState> = [
 
 export default function EntryPage() {
   const router = useRouter();
-  const { currentPharmacy, currentUser } = useAuth();
+  const { currentPharmacy, currentUser, role } = useAuth();
+  const canWrite = can(role, "register.write");
   const { t } = useLanguage();
-  const registers = useRegisters(currentPharmacy?.id);
+  const registers = useRegisters(currentPharmacy?.id, role);
   const [form, setForm] = useState<FormState>(initialForm);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -116,6 +118,10 @@ export default function EntryPage() {
   };
 
   const save = async (andNew: boolean) => {
+    if (!canWrite) {
+      toast.error("Aapke role se entry allowed nahi hai.");
+      return;
+    }
     if (!validate()) {
       toast.error("Entry incomplete — required fields bharein.");
       return;
@@ -211,6 +217,15 @@ export default function EntryPage() {
           <Button onClick={() => router.push("/print")}>{t("printRegister")}</Button>
         </div>
       </div>
+
+      {!canWrite && (
+        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            <strong>View only.</strong> Aapka role Cashier hai, isliye naya H1 entry nahi kar sakte. Entry Registered Pharmacist ya Owner karega.
+          </p>
+        </div>
+      )}
 
       <div className="mb-6 flex items-start gap-3 rounded-lg border border-teal-200 border-l-4 border-l-teal-600 bg-teal-50 p-3.5 text-sm text-teal-900">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
@@ -542,8 +557,8 @@ export default function EntryPage() {
             <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Enter</kbd> {t("ctrlEnterSave")}
           </span>
           <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("cancel")}</Button>
-          <Button variant="secondary" disabled={saving} onClick={() => save(true)}>{t("saveAndNew")}</Button>
-          <Button disabled={saving} onClick={() => save(false)} className="sm:px-7">
+          <Button variant="secondary" disabled={saving || !canWrite} onClick={() => save(true)}>{t("saveAndNew")}</Button>
+          <Button disabled={saving || !canWrite} onClick={() => save(false)} className="sm:px-7">
             {saving ? "…" : t("saveEntry")}
           </Button>
         </div>
