@@ -21,6 +21,15 @@ export function isSupabaseConfigured(): boolean {
   return /^https?:\/\//.test(url) && anonKey.length > 0;
 }
 
+export function hasPowerSyncServer(): boolean {
+  const syncUrl = process.env.NEXT_PUBLIC_POWERSYNC_URL ?? "";
+  return /^https?:\/\//.test(syncUrl) && !syncUrl.includes("YOUR_");
+}
+
+export function isDirectSupabaseMode(): boolean {
+  return isSupabaseConfigured() && !hasPowerSyncServer();
+}
+
 function readLocalSession(): Session | null {
   if (typeof window === "undefined") return null;
   try {
@@ -77,6 +86,9 @@ function createOfflineStubClient(): SupabaseClient {
       return { data: { user: null, session: null }, error: notConfiguredError };
     },
     signUp: async () => ({ data: { user: null, session: null }, error: notConfiguredError }),
+    resend: async () => ({ data: null, error: notConfiguredError }),
+    resetPasswordForEmail: async () => ({ data: null, error: notConfiguredError }),
+    updateUser: async () => ({ data: { user: null }, error: notConfiguredError }),
     signOut: async () => {
       writeLocalSession(null);
       return { error: null };

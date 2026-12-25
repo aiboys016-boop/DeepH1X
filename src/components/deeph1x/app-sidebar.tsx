@@ -12,8 +12,8 @@ import {
   PlusCircle,
   Scale,
   ShieldCheck,
-  Wifi,
 } from "lucide-react";
+import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 import {
   Sidebar,
   SidebarContent,
@@ -143,9 +143,8 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarSeparator />
-        <div className="flex items-center gap-2 rounded-lg border bg-green-50 px-2.5 py-2 text-xs font-medium text-green-800 group-data-[collapsible=icon]:hidden">
-          <Wifi className="h-3.5 w-3.5 shrink-0" />
-          <span>{t("offlineSynced")}</span>
+        <div className="px-2 py-1 group-data-[collapsible=icon]:hidden">
+          <ConnectionStatusBadge />
         </div>
         <SidebarMenu>
           <SidebarMenuItem>

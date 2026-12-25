@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Cloud, CloudOff, HardDrive, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
-import { isSupabaseConfigured } from "@/lib/supabase/browser-client";
+import { hasPowerSyncServer, isSupabaseConfigured } from "@/lib/supabase/browser-client";
 import { useLanguage } from "@/lib/i18n";
 
 export default function ConnectionStatusBadge() {
@@ -25,7 +25,7 @@ export default function ConnectionStatusBadge() {
   }, []);
 
   const configured = isSupabaseConfigured();
-  const hasSyncUrl = /^https?:\/\//.test(process.env.NEXT_PUBLIC_POWERSYNC_URL ?? "");
+  const hasSyncUrl = hasPowerSyncServer();
 
   if (!online) {
     return (
@@ -36,11 +36,20 @@ export default function ConnectionStatusBadge() {
     );
   }
 
-  if (!configured || !hasSyncUrl) {
+  if (!configured) {
     return (
       <Badge variant="secondary" className="gap-1 whitespace-nowrap bg-slate-100 text-slate-700">
         <HardDrive className="h-3.5 w-3.5" />
         {t("statusLocal")}
+      </Badge>
+    );
+  }
+
+  if (!hasSyncUrl) {
+    return (
+      <Badge variant="secondary" className="gap-1 whitespace-nowrap bg-emerald-100 text-emerald-800">
+        <Cloud className="h-3.5 w-3.5" />
+        {t("statusCloud")}
       </Badge>
     );
   }

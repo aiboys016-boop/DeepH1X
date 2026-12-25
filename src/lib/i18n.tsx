@@ -292,6 +292,7 @@ const DICT: Record<string, { en: string; hi: string }> = {
   qaOwner: { en: "Owner check", hi: "मालिक जाँच" },
   qaOwnerDesc: { en: "Batch, reg. no., gaps, backdating", hi: "बैच, रजि. नं., गैप, बैकडेटिंग" },
   statusSynced: { en: "Online · Synced", hi: "ऑनलाइन · सिंक्ड" },
+  statusCloud: { en: "Online · Cloud", hi: "ऑनलाइन · क्लाउड" },
   statusLocal: { en: "Local mode", hi: "लोकल मोड" },
   statusOffline: { en: "Offline · Saving locally", hi: "ऑफ़लाइन · लोकल सेव" },
   statusSyncPending: { en: "Connecting sync…", hi: "सिंक जुड़ रहा है…" },

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
+import { emailProblem, normalizeEmail } from "@/lib/email";
 
 // Demo login is OFF unless explicitly enabled at build time. Never enable it in
 // production: the demo credentials are shipped in the client bundle.
@@ -19,24 +20,64 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const signIn = async (e?: React.FormEvent, useDemo = false) => {
     e?.preventDefault();
     if (useDemo && !DEMO_LOGIN_ENABLED) return;
+    const cleanedEmail = useDemo ? "demo@deeph1x.com" : normalizeEmail(email);
+    if (!useDemo) {
+      const emailErr = emailProblem(cleanedEmail);
+      if (emailErr) {
+        setError(emailErr);
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
+    setUnconfirmedEmail(null);
+    setResendMsg(null);
     const client = getSupabaseBrowserClient();
     const { error } = await client.auth.signInWithPassword({
-      email: useDemo ? "demo@deeph1x.com" : email,
+      email: cleanedEmail,
       password: useDemo ? "DeepH1X@123" : password,
     });
     setBusy(false);
     if (error) {
-      setError(error.message);
+      if (/email not confirmed/i.test(error.message)) {
+        setUnconfirmedEmail(cleanedEmail);
+        setError("Your email is not confirmed yet. Click the link in your inbox or resend it below.");
+      } else if (/invalid login credentials/i.test(error.message)) {
+        setError("Incorrect email or password. If you already signed up, try resetting your password.");
+      } else {
+        setError(error.message);
+      }
       return;
     }
     router.replace("/");
+  };
+
+  const resendConfirmation = async () => {
+    if (!unconfirmedEmail) return;
+    setBusy(true);
+    setResendMsg(null);
+    setError(null);
+    const client = getSupabaseBrowserClient();
+    const emailRedirectTo =
+      typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+    const { error: resendErr } = await client.auth.resend({
+      type: "signup",
+      email: unconfirmedEmail,
+      options: { emailRedirectTo },
+    });
+    setBusy(false);
+    if (resendErr) {
+      setError(resendErr.message);
+      return;
+    }
+    setResendMsg("Confirmation email sent. Please check your inbox and spam folder.");
   };
 
   return (
@@ -62,7 +103,15 @@ export default function LoginPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <Input
               id="password"
               type="password"
@@ -73,10 +122,25 @@ export default function LoginPage() {
               required
             />
           </div>
-          {error && (
-            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
+          {resendMsg && (
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              {resendMsg}
             </p>
+          )}
+          {error && (
+            <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p>{error}</p>
+              {unconfirmedEmail && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={resendConfirmation}
+                  className="text-xs font-semibold underline underline-offset-2"
+                >
+                  Resend confirmation email
+                </button>
+              )}
+            </div>
           )}
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}

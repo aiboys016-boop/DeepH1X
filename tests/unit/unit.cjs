@@ -7,6 +7,7 @@ const { localIsoDate, monthStartIsoDate } = require(path.join(dir, "lib", "local
 const compliance = require(path.join(dir, "lib", "compliance.js"));
 const rc = require(path.join(dir, "lib", "register-checks.js"));
 const roles = require(path.join(dir, "lib", "roles.js"));
+const email = require(path.join(dir, "lib", "email.js"));
 
 let passed = 0;
 function t(name, fn) { fn(); passed++; console.log("PASS", name); }
@@ -159,6 +160,23 @@ t("no membership row denies access", () => {
 });
 t("unknown role string is denied", () => {
   assert.equal(roles.resolveRole({ isPharmacyOwner: false, membershipRole: "admin", membershipActive: 1 }), "none");
+});
+
+// --- email validation & typo suggestions ---
+t("email: valid address passes", () => {
+  assert.equal(email.emailProblem("owner@pharmacy.in"), null);
+  assert.equal(email.emailProblem("  Owner@Pharmacy.IN "), null);
+});
+t("email: blank and malformed addresses rejected", () => {
+  assert.ok(email.emailProblem("") !== null);
+  assert.ok(email.emailProblem("not-an-email") !== null);
+  assert.ok(email.emailProblem("a..b@gmail.com") !== null);
+  assert.ok(email.emailProblem("user@domain") !== null);
+});
+t("email: suggests common domain typo", () => {
+  assert.equal(email.emailTypoSuggestion("user@gmial.com"), "user@gmail.com");
+  assert.equal(email.emailTypoSuggestion("user@redifmail.com"), "user@rediffmail.com");
+  assert.equal(email.emailTypoSuggestion("user@gmail.com"), null);
 });
 
 console.log(`\n${passed} unit checks passed`);

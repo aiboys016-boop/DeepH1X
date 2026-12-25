@@ -8,6 +8,7 @@ import { wrapPowerSyncWithKysely } from "@powersync/kysely-driver";
 import { Kysely } from "kysely";
 import { AppSchema } from "./schema";
 import { SupabaseConnector } from "./SupabaseConnector";
+import { hasPowerSyncServer, isSupabaseConfigured } from "@/lib/supabase/browser-client";
 import { DeepH1XDatabase } from "@/types/database-types";
 
 export class PowerSyncClient {
@@ -108,8 +109,7 @@ export class PowerSyncClient {
       // Offline-first: local SQLite DB works with or without a sync server.
       // Only connect when a real PowerSync URL is configured; otherwise
       // stay in local mode so billing never blocks on the network.
-      const syncUrl = process.env.NEXT_PUBLIC_POWERSYNC_URL || "";
-      const hasSyncServer = /^https?:\/\//.test(syncUrl) && !syncUrl.includes("YOUR_");
+      const hasSyncServer = hasPowerSyncServer();
       if (hasSyncServer) {
         console.log("🔄 Connecting to PowerSync backend...");
         try {
@@ -123,18 +123,22 @@ export class PowerSyncClient {
         }
       } else {
         console.log(
-          "📴 No NEXT_PUBLIC_POWERSYNC_URL — OFFLINE-FIRST local mode. Billing & inventory work locally."
+          "📴 No NEXT_PUBLIC_POWERSYNC_URL — direct cloud or local mode."
         );
       }
 
       this.isInitialized = true;
 
-      // First-run demo seed (local DB only, no-ops when data already exists)
-      try {
-        const { seedLocalDemoData } = await import("./seed");
-        await seedLocalDemoData(this.db);
-      } catch (seedError) {
-        console.warn("⚠️ Local seed skipped:", seedError);
+      // Demo seed ONLY when running in offline local-demo mode (never in real Supabase prod).
+      const demoAllowed =
+        !isSupabaseConfigured() || process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
+      if (demoAllowed) {
+        try {
+          const { seedLocalDemoData } = await import("./seed");
+          await seedLocalDemoData(this.db);
+        } catch (seedError) {
+          console.warn("⚠️ Local seed skipped:", seedError);
+        }
       }
     } catch (error) {
       console.error("❌ Failed to initialize PowerSync:", error);

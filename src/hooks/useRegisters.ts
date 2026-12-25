@@ -10,6 +10,7 @@ import {
   findSerialGaps,
   nextH1Serial,
   retentionUntil,
+  SCHEDULE_LIST,
   xBalance,
 } from "@/lib/compliance";
 import type {
@@ -18,7 +19,21 @@ import type {
   PrescriptionsTable,
   XEntriesTable,
 } from "@/types/database-types";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
+import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const nullableUuid = (v?: string | null): string | null => (v && UUID_RE.test(v) ? v : null);
+
+function fallbackDrugMaster(): DrugMasterTable[] {
+  return SCHEDULE_LIST.map((d, i) => ({
+    id: `ref-${i + 1}`,
+    name: d.molecule,
+    schedule: d.schedule,
+    list_version: d.listVersion,
+    effective_from: d.effectiveFrom,
+    is_active: 1,
+  }));
+}
 import {
   deletePendingPhoto,
   getPendingPhoto,
@@ -83,9 +98,46 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (!isReady || !pharmacyId) return;
+    if (!pharmacyId) return;
+    const direct = isDirectSupabaseMode();
+    if (!direct && !isReady) return;
     setLoading(true);
     try {
+      if (direct) {
+        const client = getSupabaseBrowserClient();
+        const [h1Res, xRes, dmRes, pxRes] = await Promise.all([
+          client
+            .from("h1_entries")
+            .select("*")
+            .eq("pharmacy_id", pharmacyId)
+            .order("serial_no", { ascending: false }),
+          client
+            .from("x_entries")
+            .select("*")
+            .eq("pharmacy_id", pharmacyId)
+            .order("txn_date", { ascending: false }),
+          client
+            .from("drug_master")
+            .select("*")
+            .eq("is_active", 1)
+            .order("name", { ascending: true }),
+          client
+            .from("prescriptions")
+            .select("*")
+            .eq("pharmacy_id", pharmacyId)
+            .order("created_at", { ascending: false }),
+        ]);
+        if (h1Res.error) throw h1Res.error;
+        if (xRes.error) throw xRes.error;
+        if (pxRes.error) throw pxRes.error;
+        setH1Entries((h1Res.data ?? []) as H1EntriesTable[]);
+        setXEntries((xRes.data ?? []) as XEntriesTable[]);
+        const cloudDrugs = (dmRes.data ?? []) as DrugMasterTable[];
+        setDrugs(cloudDrugs.length > 0 ? cloudDrugs : fallbackDrugMaster());
+        setPrescriptions((pxRes.data ?? []) as PrescriptionsTable[]);
+        return;
+      }
+
       const [h1, x, dm, px] = await Promise.all([
         db
           .selectFrom("h1_entries")
@@ -114,7 +166,7 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
       ]);
       setH1Entries(h1);
       setXEntries(x);
-      setDrugs(dm);
+      setDrugs(dm.length > 0 ? dm : fallbackDrugMaster());
       setPrescriptions(px);
     } catch (err) {
       console.error("Register refresh failed:", err);
@@ -172,7 +224,7 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         prescriber_reg_no: values.prescriber_reg_no ?? null,
         patient_name: values.patient_name,
         patient_address: values.patient_address,
-        drug_id: values.drug_id ?? null,
+        drug_id: nullableUuid(values.drug_id),
         brand_name: values.brand_name,
         molecule: values.molecule ?? null,
         qty_supplied: values.qty_supplied,
@@ -181,25 +233,30 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         batch_no: values.batch_no,
         expiry_month: values.expiry_month,
         bill_no: values.bill_no ?? null,
-        pharmacist_id: values.pharmacist_id ?? null,
+        pharmacist_id: nullableUuid(values.pharmacist_id),
         serial_stamped_on_rx: values.serial_stamped_on_rx ?? 1,
-        prescription_id: values.prescription_id ?? null,
+        prescription_id: nullableUuid(values.prescription_id),
         created_at: new Date().toISOString(),
       };
-      await db.insertInto("h1_entries").values(row).execute();
-      await db
-        .insertInto("audit_log")
-        .values({
-          id: uuidv4(),
-          pharmacy_id: pharmacyId,
-          actor_id: values.pharmacist_id ?? null,
-          action: "h1_entry_saved",
-          entity: "h1_entries",
-          entity_id: row.id,
-          details: `${serial_no} saved`,
-          created_at: new Date().toISOString(),
-        })
-        .execute();
+      const auditRow = {
+        id: uuidv4(),
+        pharmacy_id: pharmacyId,
+        actor_id: nullableUuid(values.pharmacist_id),
+        action: "h1_entry_saved",
+        entity: "h1_entries",
+        entity_id: row.id,
+        details: `${serial_no} saved`,
+        created_at: new Date().toISOString(),
+      };
+      if (isDirectSupabaseMode()) {
+        const client = getSupabaseBrowserClient();
+        const { error: h1Err } = await client.from("h1_entries").insert(row);
+        if (h1Err) throw new Error(h1Err.message);
+        await client.from("audit_log").insert(auditRow);
+      } else {
+        await db.insertInto("h1_entries").values(row).execute();
+        await db.insertInto("audit_log").values(auditRow).execute();
+      }
       await refresh();
       return row;
     },
@@ -237,7 +294,7 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
       const row: XEntriesTable = {
         id: uuidv4(),
         pharmacy_id: pharmacyId,
-        drug_id: values.drug_id ?? null,
+        drug_id: nullableUuid(values.drug_id),
         drug_name: values.drug_name,
         entry_type: values.entry_type,
         txn_date: values.txn_date,
@@ -259,24 +316,29 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         repeat_authorised: values.repeat_authorised ?? 0,
         bill_no: values.bill_no ?? null,
         bill_date: values.bill_date ?? null,
-        pharmacist_id: values.pharmacist_id ?? null,
-        prescription_id: values.prescription_id ?? null,
+        pharmacist_id: nullableUuid(values.pharmacist_id),
+        prescription_id: nullableUuid(values.prescription_id),
         created_at: new Date().toISOString(),
       };
-      await db.insertInto("x_entries").values(row).execute();
-      await db
-        .insertInto("audit_log")
-        .values({
-          id: uuidv4(),
-          pharmacy_id: pharmacyId,
-          actor_id: values.pharmacist_id ?? null,
-          action: "x_entry_saved",
-          entity: "x_entries",
-          entity_id: row.id,
-          details: `${values.drug_name} ${values.entry_type}`,
-          created_at: new Date().toISOString(),
-        })
-        .execute();
+      const auditRow = {
+        id: uuidv4(),
+        pharmacy_id: pharmacyId,
+        actor_id: nullableUuid(values.pharmacist_id),
+        action: "x_entry_saved",
+        entity: "x_entries",
+        entity_id: row.id,
+        details: `${values.drug_name} ${values.entry_type}`,
+        created_at: new Date().toISOString(),
+      };
+      if (isDirectSupabaseMode()) {
+        const client = getSupabaseBrowserClient();
+        const { error: xErr } = await client.from("x_entries").insert(row);
+        if (xErr) throw new Error(xErr.message);
+        await client.from("audit_log").insert(auditRow);
+      } else {
+        await db.insertInto("x_entries").values(row).execute();
+        await db.insertInto("audit_log").values(auditRow).execute();
+      }
       await refresh();
       return row;
     },
@@ -316,11 +378,22 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
           console.warn("Prescription photo not uploaded yet:", error.message);
           return false;
         }
-        await db
-          .updateTable("prescriptions")
-          .set({ storage_path: path, photo_pending: 0 })
-          .where("id", "=", id)
-          .execute();
+        if (isDirectSupabaseMode()) {
+          const { error: updErr } = await client
+            .from("prescriptions")
+            .update({ storage_path: path, photo_pending: 0 })
+            .eq("id", id);
+          if (updErr) {
+            console.warn("Prescription row not updated yet:", updErr.message);
+            return false;
+          }
+        } else {
+          await db
+            .updateTable("prescriptions")
+            .set({ storage_path: path, photo_pending: 0 })
+            .where("id", "=", id)
+            .execute();
+        }
         await deletePendingPhoto(id);
         return true;
       } catch (err) {
@@ -357,21 +430,25 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         queued_at: new Date().toISOString(),
       });
 
-      await db
-        .insertInto("prescriptions")
-        .values({
-          id,
-          pharmacy_id: pharmacyId,
-          file_name: file.name,
-          storage_path: null,
-          size_kb: Math.round(file.size / 1024),
-          mime_type: mime,
-          photo_pending: 1,
-          uploaded_by: uploadedBy ?? null,
-          retention_until: retentionUntil(localIsoDate(), 3),
-          created_at: new Date().toISOString(),
-        })
-        .execute();
+      const rxRow = {
+        id,
+        pharmacy_id: pharmacyId,
+        file_name: file.name,
+        storage_path: null,
+        size_kb: Math.round(file.size / 1024),
+        mime_type: mime,
+        photo_pending: 1,
+        uploaded_by: nullableUuid(uploadedBy),
+        retention_until: retentionUntil(localIsoDate(), 3),
+        created_at: new Date().toISOString(),
+      };
+      if (isDirectSupabaseMode()) {
+        const client = getSupabaseBrowserClient();
+        const { error: pxErr } = await client.from("prescriptions").insert(rxRow);
+        if (pxErr) console.warn("Prescription row deferred:", pxErr.message);
+      } else {
+        await db.insertInto("prescriptions").values(rxRow).execute();
+      }
 
       const uploaded = await uploadStagedPhoto(id, path, file, mime);
       return { id, uploaded, queued };
@@ -386,12 +463,23 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
    */
   const retryPendingUploads = useCallback(async (): Promise<{ attempted: number; uploaded: number }> => {
     if (!pharmacyId) return { attempted: 0, uploaded: 0 };
-    const rows = await db
-      .selectFrom("prescriptions")
-      .selectAll()
-      .where("pharmacy_id", "=", pharmacyId)
-      .where("photo_pending", "=", 1)
-      .execute();
+    let rows: PrescriptionsTable[] = [];
+    if (isDirectSupabaseMode()) {
+      const client = getSupabaseBrowserClient();
+      const { data } = await client
+        .from("prescriptions")
+        .select("*")
+        .eq("pharmacy_id", pharmacyId)
+        .eq("photo_pending", 1);
+      rows = (data ?? []) as PrescriptionsTable[];
+    } else {
+      rows = await db
+        .selectFrom("prescriptions")
+        .selectAll()
+        .where("pharmacy_id", "=", pharmacyId)
+        .where("photo_pending", "=", 1)
+        .execute();
+    }
 
     let uploaded = 0;
     let attempted = 0;
@@ -411,6 +499,15 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
   /** Fresh read of one prescription row (state may lag a background upload). */
   const getPrescription = useCallback(
     async (id: string): Promise<PrescriptionsTable | null> => {
+      if (isDirectSupabaseMode()) {
+        const client = getSupabaseBrowserClient();
+        const { data } = await client
+          .from("prescriptions")
+          .select("*")
+          .eq("id", id)
+          .maybeSingle();
+        return (data as PrescriptionsTable | null) ?? null;
+      }
       const row = await db
         .selectFrom("prescriptions")
         .selectAll()
