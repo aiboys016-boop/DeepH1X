@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpenCheck,
   LogOut,
+  AlertTriangle,
   Printer,
   PlusCircle,
   Scale,
@@ -35,6 +36,8 @@ const REGISTER_NAV = [
   { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-600" },
 ];
 
+const OWNER_NAV = { url: "/owner", label: "Owner check", icon: AlertTriangle, color: "text-red-600" };
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { currentUser, currentPharmacy, logout } = useAuth();
@@ -59,8 +62,7 @@ export function AppSidebar() {
           </div>
         </div>
         {/* Pharmacy switcher */}
-        <button
-          type="button"
+        <div
           className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm group-data-[collapsible=icon]:hidden"
           title={currentPharmacy?.name ?? "Pharmacy"}
         >
@@ -74,7 +76,7 @@ export function AppSidebar() {
               {currentPharmacy?.city ? ` · ${currentPharmacy.city}` : ""}
             </span>
           </span>
-        </button>
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -95,6 +97,20 @@ export function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Owner</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={isActive(OWNER_NAV.url)} tooltip={OWNER_NAV.label}>
+                <a href={OWNER_NAV.url}>
+                  <OWNER_NAV.icon className={`h-4 w-4 ${OWNER_NAV.color}`} />
+                  <span>{OWNER_NAV.label}</span>
+                </a>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
 

@@ -71,15 +71,25 @@ export const SCHEDULE_LIST: ScheduleEntry[] = [
 ];
 
 /** Detect schedule by molecule substring (brand names contain the molecule). */
+export function normalizeForSchedule(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/\bhcl\b/g, "hydrochloride")
+    .replace(/\bhydrochlorid\b/g, "hydrochloride")
+    .replace(/\bsulfate\b/g, "sulphate")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function detectSchedule(input: string): ScheduleEntry | null {
-  const q = input.trim().toLowerCase();
+  const q = normalizeForSchedule(input);
   if (!q) return null;
   // Longest molecule match first so "Ketamine Hydrochloride" beats "Ketamine".
   const sorted = [...SCHEDULE_LIST].sort(
     (a, b) => b.molecule.length - a.molecule.length
   );
   for (const entry of sorted) {
-    if (q.includes(entry.molecule.toLowerCase())) return entry;
+    if (q.includes(normalizeForSchedule(entry.molecule))) return entry;
   }
   return null;
 }

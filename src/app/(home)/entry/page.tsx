@@ -3,7 +3,7 @@
 import { localIsoDate } from "@/lib/local-date";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useRegisters, type NewH1Entry } from "@/hooks/useRegisters";
@@ -269,6 +269,17 @@ export default function EntryPage() {
                       <strong>Schedule {detected.schedule} detected</strong> — {detected.molecule} · {detected.listVersion}
                     </span>
                     <Badge variant={detected.schedule === "H1" ? "default" : "destructive"}>{detected.schedule}</Badge>
+                  </div>
+                )}
+                {detected?.schedule === "X" && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-900">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span className="flex-1">
+                      <strong>Yeh Schedule X drug hai</strong> — H1 register mein save nahi hoga. Is drug ki entry X Stock mein karein.
+                    </span>
+                    <Button type="button" size="sm" variant="outline" onClick={() => router.push("/xstock")}>
+                      X Stock kholen
+                    </Button>
                   </div>
                 )}
                 {fieldError("brand_name")}

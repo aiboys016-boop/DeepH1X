@@ -102,4 +102,25 @@ t("prescriber reg no is required (blank and spaces rejected)", () => {
   assert.equal(rc.prescriberRegError(" UPMC-1 "), null);
 });
 
+// --- schedule detection (wrong schedule = wrong register = legal risk) ---
+t("Ketamine HCl is detected as Schedule X (abbreviation)", () => {
+  assert.equal(compliance.detectSchedule("Ketamine HCl 50 mg/ml")?.schedule, "X");
+});
+t("Ketamine Hydrochloride full name is Schedule X", () => {
+  assert.equal(compliance.detectSchedule("Ketamine Hydrochloride Injection")?.schedule, "X");
+});
+t("detection is case and spacing tolerant", () => {
+  assert.equal(compliance.detectSchedule("  KETAMINE   hcl  ")?.schedule, "X");
+});
+t("alprazolam is Schedule H1 (not X)", () => {
+  assert.equal(compliance.detectSchedule("Alprazolam 0.5 mg Tablet")?.schedule, "H1");
+});
+t("Phentermine is not Schedule X", () => {
+  const r = compliance.detectSchedule("Phentermine 37.5 mg");
+  assert.notEqual(r?.schedule, "X");
+});
+t("unknown drug is not detected", () => {
+  assert.equal(compliance.detectSchedule("Paracetamol 500 mg"), null);
+});
+
 console.log(`\n${passed} unit checks passed`);

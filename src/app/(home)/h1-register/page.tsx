@@ -181,11 +181,11 @@ export default function RegisterPage() {
         <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-3.5 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="flex-1">
-            <strong>Serial gap detected — {gaps.join(", ")}.</strong> Serial continuity broken hai.
-            Inspector se pehle entry verify karein; correction audit mein record hogi — auto-fix nahi hoga.
+            <strong>Serial gap mila — {gaps.join(", ")}.</strong> Matlab in serial numbers ki entry nahi hai.
+            Inspector se pehle pata karein ki kya hua. Hum yeh khud theek nahi karte — kaaran audit mein likhein.
           </p>
-          <button type="button" className="font-semibold underline" onClick={() => router.push("/entry")}>
-            Verify →
+          <button type="button" className="font-semibold underline" onClick={() => router.push("/owner")}>
+            Owner check kholen →
           </button>
         </div>
       )}
