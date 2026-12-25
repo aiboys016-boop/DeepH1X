@@ -287,8 +287,7 @@ export default function XStockPage() {
             {t("xFormTitle")} <Badge variant="outline">Rule 65(21)(b)</Badge>
           </CardTitle>
           <CardDescription>
-            Received mein (ii), supplied mein (iv), (vii), (viii) mandatory. Supplied quantity
-            available stock se zyada ho to entry block ho jayegi.
+            Record purchases under Received and sales under Supplied. Selling more than available stock is blocked automatically.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
