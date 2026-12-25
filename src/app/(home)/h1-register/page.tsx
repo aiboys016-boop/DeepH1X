@@ -216,7 +216,52 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile: one card per entry (table is unreadable on a phone) */}
+        <div className="space-y-3 p-4 md:hidden">
+          {filtered.length === 0 && (
+            <p className="py-8 text-center text-sm text-muted-foreground">Is filter mein koi entry nahi mili.</p>
+          )}
+          {filtered.map((e) => {
+            const rx = e.prescription_id ? rxByEntry.get(e.prescription_id) : undefined;
+            const pending = rx ? (rx.photo_pending ?? 0) === 1 && !rx.storage_path : false;
+            return (
+              <div key={e.id} className="rounded-lg border bg-background p-3.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-bold">{e.serial_no}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {e.supply_date} · <span className="font-mono">{formatEntryTime(e.created_at)}</span>
+                  </span>
+                </div>
+                <p className="mt-2 font-semibold">{e.brand_name}</p>
+                <p className="text-xs text-muted-foreground">Qty {e.qty_supplied} · {e.unit}</p>
+                <dl className="mt-2 grid grid-cols-[88px_1fr] gap-x-2 gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">Patient</dt>
+                  <dd className="break-words">{e.patient_name}</dd>
+                  <dt className="text-muted-foreground">Doctor</dt>
+                  <dd className="break-words">{e.prescriber_name}{e.prescriber_reg_no ? ` (${e.prescriber_reg_no})` : ""}</dd>
+                  <dt className="text-muted-foreground">Batch</dt>
+                  <dd className="break-words">{e.batch_no} · exp {e.expiry_month}</dd>
+                  <dt className="text-muted-foreground">Bill</dt>
+                  <dd className="font-mono">{e.bill_no ?? "—"}</dd>
+                </dl>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  {pending ? (
+                    <Badge variant="outline" className="border-sky-300 text-sky-700">Photo pending</Badge>
+                  ) : (
+                    <Badge variant="secondary" className="text-green-700">{t("regSynced")}</Badge>
+                  )}
+                  {rx && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => viewRxPhoto(e)} aria-label="View prescription photo">
+                      <FileText className="mr-1.5 h-4 w-4" /> Rx photo
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <Table className="min-w-[860px]">
             <TableHeader>
               <TableRow>

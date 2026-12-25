@@ -529,21 +529,21 @@ export default function EntryPage() {
         </div>
       </div>
 
-      <div className="sticky bottom-4 z-30 mt-6 flex flex-wrap items-center gap-4 rounded-xl border bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
-        <div className="min-w-[200px] flex-1">
+      <div className="sticky bottom-0 z-30 -mx-6 mt-6 flex flex-wrap items-center gap-2 border-t bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur sm:bottom-4 sm:mx-0 sm:gap-4 sm:rounded-xl sm:border sm:px-4 sm:py-3">
+        <div className="hidden min-w-[200px] flex-1 sm:block">
           <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("serialPending")}</p>
           <p className="font-mono text-sm font-bold">
             {nextSerial} · {form.supply_date || "—"} · {form.bill_no || "B-"}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <span className="hidden text-xs text-muted-foreground sm:inline">
             <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Ctrl</kbd> +{" "}
             <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Enter</kbd> {t("ctrlEnterSave")}
           </span>
           <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("cancel")}</Button>
           <Button variant="secondary" disabled={saving} onClick={() => save(true)}>{t("saveAndNew")}</Button>
-          <Button disabled={saving} onClick={() => save(false)} className="px-7">
+          <Button disabled={saving} onClick={() => save(false)} className="sm:px-7">
             {saving ? "…" : t("saveEntry")}
           </Button>
         </div>
