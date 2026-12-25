@@ -61,8 +61,9 @@ const initialForm: XForm = {
 
 export default function XStockPage() {
   const router = useRouter();
-  const { currentPharmacy, currentUser, role } = useAuth();
+  const { currentPharmacy, currentUser, role, loading: authLoading } = useAuth();
   const canWrite = can(role, "register.write");
+  const isReadOnly = !authLoading && !canWrite;
   const { t } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id, role);
   const [selectedDrug, setSelectedDrug] = useState<string>("Ketamine HCl 50 mg/ml");
@@ -142,10 +143,10 @@ export default function XStockPage() {
 
   return (
     <main className="p-6">
-      {!canWrite && (
+      {isReadOnly && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <p><strong>View only.</strong> Aapka role Cashier hai. X Stock entry sirf Registered Pharmacist ya Owner kar sakta hai.</p>
+          <p><strong>View only.</strong> Only a Registered Pharmacist or Owner can record Schedule X stock.</p>
         </div>
       )}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -169,9 +170,7 @@ export default function XStockPage() {
       <div className="mb-6 flex items-start gap-3 rounded-lg border border-green-200 border-l-4 border-l-green-600 bg-green-50 p-3.5 text-sm text-green-900">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-green-700" />
         <p>
-          <strong>Lock &amp; key storage — Rule 65(12).</strong> Schedule X drugs sirf lock-and-key
-          cupboard/drawer ya restricted-access area mein rakhein. X prescription duplicate mein
-          hota hai, ek copy 2 saal retain (Rule 65(9)(a)).
+          <strong>Lock &amp; key storage (Rule 65(12)):</strong> Store Schedule X medicines in a locked cupboard and keep duplicate prescriptions for 2 years.
         </p>
       </div>
 
@@ -230,8 +229,8 @@ export default function XStockPage() {
             <TableBody>
               {ledger.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center text-muted-foreground">
-                    Is drug ke liye koi entry nahi hai.
+                  <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
+                    No entries for this drug yet.
                   </TableCell>
                 </TableRow>
               )}
@@ -413,23 +412,23 @@ export default function XStockPage() {
                   <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/20 p-3.5">
                     <input type="checkbox" checked={rxDuplicateRetained} onChange={(e) => setRxDuplicateRetained(e.target.checked)} className="mt-0.5 h-5 w-5 accent-teal-700" />
                     <span>
-                      <span className="block text-sm font-semibold">Duplicate prescription — ek copy retain ki gayi (2 years)</span>
-                      <span className="block text-xs text-muted-foreground">Rule 65(9)(a): X prescription duplicate mein hota hai.</span>
+                      <span className="block text-sm font-semibold">Duplicate prescription copy retained (2 years)</span>
+                      <span className="block text-xs text-muted-foreground">Rule 65(9)(a)</span>
                     </span>
                   </label>
                   <div className="mt-3 flex flex-wrap gap-3">
                     <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/20 px-3.5 py-3">
                       <input type="checkbox" checked={repeatDispensed} onChange={(e) => setRepeatDispensed(e.target.checked)} className="h-5 w-5 accent-teal-700" />
-                      <span className="text-sm font-semibold">Repeat dispensing hai <span className="font-normal text-muted-foreground">(Rule 65(11))</span></span>
+                      <span className="text-sm font-semibold">Repeat dispensing <span className="font-normal text-muted-foreground">(Rule 65(11))</span></span>
                     </label>
                     <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/20 px-3.5 py-3">
                       <input type="checkbox" checked={repeatAuthorised} onChange={(e) => setRepeatAuthorised(e.target.checked)} className="h-5 w-5 accent-teal-700" />
-                      <span className="text-sm font-semibold">Prescriber ne repeat authorise kiya hai</span>
+                      <span className="text-sm font-semibold">Authorized by prescriber</span>
                     </label>
                   </div>
                   {repeatDispensed && !repeatAuthorised && (
                     <p className="mt-2 text-sm font-medium text-destructive">
-                      Repeat dispensing ke liye prescriber ka repeat authorisation mandatory hai — bina uske entry block hogi.
+                      Repeat dispensing requires prescriber authorization — saving is blocked without it.
                     </p>
                   )}
                 </>
@@ -437,8 +436,8 @@ export default function XStockPage() {
                 <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/20 p-3.5">
                   <input type="checkbox" checked={writtenOrderRetained} onChange={(e) => setWrittenOrderRetained(e.target.checked)} className="mt-0.5 h-5 w-5 accent-teal-700" />
                   <span>
-                    <span className="block text-sm font-semibold">Signed written order retain kiya gaya (2 years)</span>
-                    <span className="block text-xs text-muted-foreground">Rule 65(9)(b): RMP / hospital / dispensary / nursing home ko sirf signed written order par supply.</span>
+                    <span className="block text-sm font-semibold">Signed written order retained (2 years)</span>
+                    <span className="block text-xs text-muted-foreground">Rule 65(9)(b): required for hospital, clinic, or RMP supply.</span>
                   </span>
                 </label>
               )}
@@ -463,7 +462,7 @@ export default function XStockPage() {
             </div>
           </div>
 
-          <Button disabled={saving || !canWrite} onClick={save} className="sm:max-w-xs">
+          <Button disabled={saving || isReadOnly} onClick={save} className="sm:max-w-xs">
             {saving ? t("xRecording") : t("xRecordEntry")}
           </Button>
         </CardContent>

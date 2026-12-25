@@ -35,7 +35,7 @@ export default function RegisterPage() {
 
   const viewRxPhoto = async (entry: { prescription_id: string | null; serial_no: string }) => {
     if (!entry.prescription_id) {
-      toast("Is entry par koi prescription photo attach nahi hai.", { icon: "ℹ️" });
+      toast("No prescription photo attached to this entry.", { icon: "ℹ️" });
       return;
     }
     // The image uploads in the background, so the row can still be "pending"
@@ -48,12 +48,12 @@ export default function RegisterPage() {
       await new Promise((r) => setTimeout(r, 1200));
     }
     if (!record) {
-      toast("Photo record nahi mila — page refresh karke dobara try karein.", { icon: "⚠️" });
+      toast("Photo record not found — refresh and try again.", { icon: "⚠️" });
       return;
     }
     if (!record.storage_path) {
       toast(
-        `Photo upload pending hai (${record.file_name ?? "photo"}). Internet aane par register se dobara khol lein.`,
+        `Photo upload is pending (${record.file_name ?? "photo"}). Re-open once online.`,
         { icon: "📴" }
       );
       return;
@@ -61,7 +61,7 @@ export default function RegisterPage() {
     try {
       const url = await registers.openPrescription(record);
       if (url) window.open(url, "_blank", "noopener");
-      else toast("Photo khol nahi saki.", { icon: "⚠️" });
+      else toast("Could not open photo.", { icon: "⚠️" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Photo load failed");
     }
@@ -128,12 +128,12 @@ export default function RegisterPage() {
     try {
       const { attempted, uploaded } = await registers.retryPendingUploads();
       if (attempted === 0) {
-        toast("Cloud par bhejne ke liye koi photo local queue mein nahi hai.", { icon: "ℹ️" });
+        toast("No pending photos in local queue.", { icon: "ℹ️" });
       } else if (uploaded === 0) {
-        toast.error("Upload nahi hua — internet check karke dobara try karein.");
+        toast.error("Upload failed — check your internet connection and retry.");
       } else {
         toast.success(
-          uploaded === 1 ? "1 photo upload ho gayi." : `${uploaded} photos upload ho gayin.`
+          uploaded === 1 ? "1 photo uploaded." : `${uploaded} photos uploaded.`
         );
       }
     } finally {
@@ -164,11 +164,9 @@ export default function RegisterPage() {
           <Upload className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="min-w-0 flex-1">
             <strong>
-              {pendingPhotos.length} prescription photo{pendingPhotos.length === 1 ? "" : "s"} local
-              queue mein hain.
+              {pendingPhotos.length} prescription photo{pendingPhotos.length === 1 ? "" : "s"} pending upload.
             </strong>{" "}
-            Entry save hai — image cloud par upload hone baaki hai. Internet aane par automatic
-            retry hoti hai, ya abhi manually try karein.
+            Your entry is saved — retry now or it will upload automatically when online.
           </p>
           <Button size="sm" variant="outline" disabled={retrying} onClick={retryPhotos}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${retrying ? "animate-spin" : ""}`} />
@@ -181,11 +179,10 @@ export default function RegisterPage() {
         <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-3.5 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="flex-1">
-            <strong>Serial gap mila — {gaps.join(", ")}.</strong> Matlab in serial numbers ki entry nahi hai.
-            Inspector se pehle pata karein ki kya hua. Hum yeh khud theek nahi karte — kaaran audit mein likhein.
+            <strong>Missing serial number(s): {gaps.join(", ")}.</strong> Document the reason in your audit log before inspection.
           </p>
           <button type="button" className="font-semibold underline" onClick={() => router.push("/owner")}>
-            Owner check kholen →
+            Owner Check →
           </button>
         </div>
       )}
@@ -219,7 +216,7 @@ export default function RegisterPage() {
         {/* Mobile: one card per entry (table is unreadable on a phone) */}
         <div className="space-y-3 p-4 md:hidden">
           {filtered.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">Is filter mein koi entry nahi mili.</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("regNoResults")}</p>
           )}
           {filtered.map((e) => {
             const rx = e.prescription_id ? rxByEntry.get(e.prescription_id) : undefined;
@@ -281,7 +278,7 @@ export default function RegisterPage() {
               {filtered.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
-                    Is filter mein koi entry nahi mili.
+                    {t("regNoResults")}
                   </TableCell>
                 </TableRow>
               )}
@@ -327,9 +324,9 @@ export default function RegisterPage() {
                           }
                           title={
                             !rx
-                              ? "Koi prescription photo attach nahi hai"
+                              ? "No prescription photo attached"
                               : pending
-                                ? "Photo local queue mein — upload pending"
+                                ? "Photo upload pending"
                                 : "View prescription photo"
                           }
                           onClick={() => viewRxPhoto(e)}

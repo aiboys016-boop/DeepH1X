@@ -13,24 +13,24 @@ import { Button } from "@/components/ui/button";
 
 const LABELS: Record<OwnerIssue["id"], { title: string; fix: string }> = {
   missing_batch: {
-    title: "Batch number khali hai",
-    fix: "Inspector ke liye batch zaroori hai. Entry edit nahi hoti — sahi batch ke saath nayi entry ka note audit log mein rakhein.",
+    title: "Missing batch number",
+    fix: "Batch number is required for inspection. Record corrections as a new audit note.",
   },
   missing_reg_no: {
-    title: "Doctor reg. no. khali hai",
-    fix: "Naye entries mein ab mandatory hai. Purani entries ka reg. no. prescription se bharein.",
+    title: "Missing doctor reg. no.",
+    fix: "Doctor registration number is mandatory on new entries. Verify older rows against the prescription.",
   },
   serial_gap: {
-    title: "Serial gap (missing serial)",
-    fix: "Gap ka matlab koi entry delete hui ya skip hui. Kaaran dhoondhkar register mein note karein.",
+    title: "Missing serial number",
+    fix: "A gap means a serial was skipped or deleted. Document the reason in your audit log.",
   },
   backdated: {
-    title: "Backdated entries (din baad mein likhi)",
-    fix: "Entry us din ke andar likhi jaani chahiye. Inspector backdating jaldi pakad leta hai.",
+    title: "Backdated entries",
+    fix: "Entries should be recorded on the same day as supply.",
   },
   retention_soon: {
-    title: "3 saal ki retention jald khatam",
-    fix: "30 din ke andar retention khatam hone wali entries. Delete/archive se pehle owner approval lein.",
+    title: "3-year retention ending soon",
+    fix: "Entries reaching the 3-year mark within 30 days. Review before archiving.",
   },
 };
 
@@ -44,11 +44,11 @@ export default function OwnerPage() {
           <CardContent className="flex items-start gap-3 py-6">
             <Lock className="mt-0.5 h-5 w-5 text-amber-700" />
             <div>
-              <p className="font-semibold">Yeh page sirf Owner ke liye hai.</p>
+              <p className="font-semibold">Owner access required</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Aapka role: {ROLE_LABEL[role]}. Owner check mein batch, doctor reg. no. aur retention ki list hoti hai. Owner se access lein.
+                Your role: {ROLE_LABEL[role]}. Ask your pharmacy owner for access to this audit view.
               </p>
-              <Button asChild variant="outline" className="mt-4"><Link href="/h1-register">Register kholen</Link></Button>
+              <Button asChild variant="outline" className="mt-4"><Link href="/h1-register">Open H1 Register</Link></Button>
             </div>
           </CardContent>
         </Card>
@@ -65,22 +65,22 @@ export default function OwnerPage() {
   return (
     <main className="p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Owner check — {year}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Owner Check — {year}</h1>
         <p className="mt-1 text-muted-foreground">
-          Inspection se pehle yeh list zero honi chahiye. Aaj ki entries: <strong>{todayCount}</strong> · Total H1 entries ({year}): <strong>{registers.h1Entries.filter((e) => e.serial_no.startsWith(`H1-${year}-`)).length}</strong>
+          Today: <strong>{todayCount}</strong> · Total H1 entries ({year}): <strong>{registers.h1Entries.filter((e) => e.serial_no.startsWith(`H1-${year}-`)).length}</strong>
         </p>
       </div>
 
       {total === 0 ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 py-6">
+        <Card className="mb-6">
+          <CardContent className="flex items-center gap-3 py-5">
             <CheckCircle2 className="h-6 w-6 text-green-700" />
-            <p className="font-semibold">Koi issue nahi mila. Register inspection-ready hai.</p>
+            <p className="font-semibold">All clear — no compliance issues found.</p>
           </CardContent>
         </Card>
       ) : (
         <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-amber-800">
-          <AlertTriangle className="h-4 w-4" /> {total} issue(s) mile — neeche dekhein.
+          <AlertTriangle className="h-4 w-4" /> {total} issue(s) found — review below.
         </p>
       )}
 
@@ -112,8 +112,8 @@ export default function OwnerPage() {
       </div>
 
       <div className="mt-6 flex gap-2">
-        <Button asChild variant="outline"><Link href="/h1-register">Register kholen</Link></Button>
-        <Button asChild><Link href="/entry">Nayi entry</Link></Button>
+        <Button asChild variant="outline"><Link href="/h1-register">Open H1 Register</Link></Button>
+        <Button asChild><Link href="/entry">New H1 Entry</Link></Button>
       </div>
     </main>
   );

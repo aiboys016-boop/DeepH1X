@@ -3,7 +3,7 @@
 import { localIsoDate } from "@/lib/local-date";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Camera, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useRegisters, type NewH1Entry } from "@/hooks/useRegisters";
@@ -58,8 +58,9 @@ const REQUIRED: Array<keyof FormState> = [
 
 export default function EntryPage() {
   const router = useRouter();
-  const { currentPharmacy, currentUser, role } = useAuth();
+  const { currentPharmacy, currentUser, role, loading: authLoading } = useAuth();
   const canWrite = can(role, "register.write");
+  const isReadOnly = !authLoading && !canWrite;
   const { t } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id, role);
   const [form, setForm] = useState<FormState>(initialForm);
@@ -111,7 +112,7 @@ export default function EntryPage() {
       next.qty_supplied = "Quantity must be greater than 0";
     }
     if (detected?.schedule === "X") {
-      next.brand_name = "Schedule X drug hai — X Stock ledger mein entry karein (Rule 65(21))";
+      next.brand_name = "This is a Schedule X drug — record it in Schedule X Stock (Rule 65(21)).";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -119,17 +120,16 @@ export default function EntryPage() {
 
   const save = async (andNew: boolean) => {
     if (!canWrite) {
-      toast.error("Aapke role se entry allowed nahi hai.");
+      toast.error("Your role does not allow adding H1 entries.");
       return;
     }
     if (!validate()) {
-      toast.error("Entry incomplete — required fields bharein.");
+      toast.error("Please fill all required fields.");
       return;
     }
     setSaving(true);
     try {
-      // Prescription photo: metadata row local mein turant save hoti hai,
-      // image background mein Supabase Storage par jaati hai (offline-safe).
+      // Save prescription photo metadata first and upload image in the background.
       let prescriptionId: string | null = null;
       if (photoFile) {
         try {
@@ -138,14 +138,14 @@ export default function EntryPage() {
           if (!savedPhoto.uploaded) {
             toast(
               savedPhoto.queued
-                ? "Photo device par safe queue mein hai — internet aane par automatic upload hogi."
-                : "Photo upload pending hai — entry save ho rahi hai, image baad mein cloud par jayegi.",
+                ? "Photo queued safely on this device — it will upload when online."
+                : "Photo upload is pending — the entry is saved safely.",
               { icon: "📴", duration: 6000 }
             );
           }
         } catch (err) {
           console.warn("Prescription metadata save failed:", err);
-          toast("Photo attach nahi hui — entry bina photo ke save ho rahi hai.", { icon: "⚠️" });
+          toast("Photo could not be attached — entry saved without photo.", { icon: "⚠️" });
         }
       }
       const values: NewH1Entry = {
@@ -218,21 +218,14 @@ export default function EntryPage() {
         </div>
       </div>
 
-      {!canWrite && (
+      {isReadOnly && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong>View only.</strong> Aapka role Cashier hai, isliye naya H1 entry nahi kar sakte. Entry Registered Pharmacist ya Owner karega.
+            <strong>View only.</strong> Only a Registered Pharmacist or Owner can add H1 entries.
           </p>
         </div>
       )}
-
-      <div className="mb-6 flex items-start gap-3 rounded-lg border border-teal-200 border-l-4 border-l-teal-600 bg-teal-50 p-3.5 text-sm text-teal-900">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-        <p>
-          <strong>{t("statutoryBasis")}</strong> {t("statutoryBody")}
-        </p>
-      </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -290,10 +283,10 @@ export default function EntryPage() {
                   <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-900">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     <span className="flex-1">
-                      <strong>Yeh Schedule X drug hai</strong> — H1 register mein save nahi hoga. Is drug ki entry X Stock mein karein.
+                      <strong>Schedule X medicine</strong> — record this in Schedule X Stock instead.
                     </span>
                     <Button type="button" size="sm" variant="outline" onClick={() => router.push("/xstock")}>
-                      X Stock kholen
+                      Open X Stock
                     </Button>
                   </div>
                 )}
@@ -370,7 +363,7 @@ export default function EntryPage() {
                 {fieldError("patient_name")}
                 {patientHits.length > 0 && (
                   <div className="mt-2 overflow-hidden rounded-lg border bg-muted/30">
-                    <p className="px-3 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Pehle ke patient — tap karke bharein</p>
+                    <p className="px-3 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Previous patients — tap to fill</p>
                     {patientHits.map((p) => (
                       <button
                         key={`${p.patient_name}|${p.patient_address}`}
@@ -510,35 +503,22 @@ export default function EntryPage() {
                   {t("retentionDeleteLock").replace("{d}", retentionUntil(form.supply_date || "2026-12-23", 3))}
                 </p>
               </div>
-              <ul className="space-y-2 text-sm">
-                {[
-                  t("chkSerial"),
-                  t("chkDate"),
-                  t("chkPrescriber"),
-                  t("chkPatient"),
-                  t("chkDrug"),
-                  t("chkMfr"),
-                ].map((item) => (
-                  <li key={item} className="flex items-center gap-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    </span>
-                    {item}
-                  </li>
-                ))}
-                <li className="flex items-center gap-2.5">
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${photo ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
-                    {photo ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-                  </span>
-                  {photo ? t("chkPhotoOn") : t("chkPhotoOff")}
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-                    <Clock className="h-3.5 w-3.5" />
-                  </span>
-                  {t("chkSignature")}
-                </li>
-              </ul>
+              <div className="space-y-2 border-t pt-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t("rxPhotoTitle")}</span>
+                  <Badge variant={photo ? "secondary" : "outline"} className={photo ? "text-emerald-700" : ""}>
+                    {photo ? t("chkPhotoOn") : t("chkPhotoOff")}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t("lblDate")}</span>
+                  <span className="font-mono text-xs">{form.supply_date || "—"}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t("lblDrug")}</span>
+                  <span className="max-w-[180px] truncate text-xs font-medium">{form.brand_name || "—"}</span>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -557,8 +537,8 @@ export default function EntryPage() {
             <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Enter</kbd> {t("ctrlEnterSave")}
           </span>
           <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("cancel")}</Button>
-          <Button variant="secondary" disabled={saving || !canWrite} onClick={() => save(true)}>{t("saveAndNew")}</Button>
-          <Button disabled={saving || !canWrite} onClick={() => save(false)} className="sm:px-7">
+          <Button variant="secondary" disabled={saving || isReadOnly} onClick={() => save(true)}>{t("saveAndNew")}</Button>
+          <Button disabled={saving || isReadOnly} onClick={() => save(false)} className="sm:px-7">
             {saving ? "…" : t("saveEntry")}
           </Button>
         </div>

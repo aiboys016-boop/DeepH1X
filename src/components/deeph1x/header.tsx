@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   print: "navPrint",
   owner: "navOwner",
   guide: "navGuide",
+  settings: "navSettings",
 };
 
 export default function Header() {

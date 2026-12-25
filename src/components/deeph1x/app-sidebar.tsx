@@ -11,6 +11,7 @@ import {
   Printer,
   PlusCircle,
   Scale,
+  Settings,
   ShieldCheck,
 } from "lucide-react";
 import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
@@ -63,22 +64,23 @@ export function AppSidebar() {
             </p>
           </div>
         </div>
-        {/* Pharmacy switcher */}
-        <div
-          className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm group-data-[collapsible=icon]:hidden"
-          title={currentPharmacy?.name ?? "Pharmacy"}
+        {/* Pharmacy switcher -> edit in Settings */}
+        <Link
+          href="/settings"
+          className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm transition-colors hover:border-primary/50 group-data-[collapsible=icon]:hidden"
+          title={t("navSettings")}
         >
           <span className="h-2 w-2 shrink-0 rounded-full bg-green-600" />
-          <span className="min-w-0">
+          <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">
-              {currentPharmacy?.name ?? "No pharmacy"}
+              {currentPharmacy?.name ?? "My Pharmacy"}
             </span>
-            <span className="block text-xs text-muted-foreground">
-              {currentPharmacy?.license_number ?? "—"}
+            <span className="block truncate text-xs text-muted-foreground">
+              {currentPharmacy?.license_number ?? "Add licence no."}
               {currentPharmacy?.city ? ` · ${currentPharmacy.city}` : ""}
             </span>
           </span>
-        </div>
+        </Link>
       </SidebarHeader>
 
       <SidebarContent>
@@ -134,6 +136,14 @@ export function AppSidebar() {
                 <Link href="/guide">
                   <HelpCircle className="h-4 w-4 text-sky-600" />
                   <span>{t("navGuide")}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip={t("navSettings")}>
+                <Link href="/settings">
+                  <Settings className="h-4 w-4 text-slate-600" />
+                  <span>{t("navSettings")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

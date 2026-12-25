@@ -205,13 +205,13 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
     async (values: NewH1Entry): Promise<H1EntriesTable> => {
       if (!pharmacyId) throw new Error("No pharmacy selected");
       if (role !== undefined && !can(role, "register.write")) {
-        throw new Error("Aapke role se H1 register mein entry allowed nahi hai (sirf Pharmacist / Owner).");
+        throw new Error("Only a Registered Pharmacist or Owner can add H1 entries.");
       }
       // Guard here too, not only in the form: the register must never get a
       // prescriber without a registration number, whatever the caller does.
       const regError = prescriberRegError(values.prescriber_reg_no);
       if (regError) throw new Error(regError);
-      if (!(values.batch_no ?? "").trim()) throw new Error("Batch number mandatory hai.");
+      if (!(values.batch_no ?? "").trim()) throw new Error("Batch number is required.");
       const year = new Date(values.supply_date + "T00:00:00").getFullYear();
       const serial_no = nextSerial(year);
       const row: H1EntriesTable = {
@@ -267,7 +267,7 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
     async (values: NewXEntry): Promise<XEntriesTable> => {
       if (!pharmacyId) throw new Error("No pharmacy selected");
       if (role !== undefined && !can(role, "register.write")) {
-        throw new Error("Aapke role se X register mein entry allowed nahi hai (sirf Pharmacist / Owner).");
+        throw new Error("Only a Registered Pharmacist or Owner can record Schedule X stock.");
       }
       if (values.entry_type === "supplied") {
         const { closing } = balanceFor(values.drug_name);
@@ -280,14 +280,14 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         // unless the prescriber has authorised repeat dispensing.
         if (values.repeat_dispensed && !values.repeat_authorised) {
           throw new Error(
-            "Rule 65(11): repeat dispensing blocked — prescriber ne repeat authorise nahi kiya hai."
+            "Rule 65(11): repeat dispensing blocked — prescriber authorization is required."
           );
         }
         // Rule 65(9)(b): supply to RMP / hospital / dispensary / nursing home
         // only against a signed written order, preserved for 2 years.
         if (values.supply_type === "written_order" && !values.written_order_ref?.trim()) {
           throw new Error(
-            "Rule 65(9)(b): written order ka reference number mandatory hai."
+            "Rule 65(9)(b): written order reference number is required."
           );
         }
       }
