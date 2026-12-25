@@ -3,11 +3,16 @@
   2. Schedule X repeat-dispensing (Rule 65(11)) and written-order (Rule 65(9)(b)) capture
   3. EN/HI language toggle
 """
+import os
 import sys
+import tempfile
 from playwright.sync_api import sync_playwright
 
+TMP_DIR = tempfile.gettempdir()
 BASE = "http://localhost:3000"
-SHOTS = "/tmp/fix-shots"
+SHOTS = os.path.join(TMP_DIR, "fix-shots")
+os.makedirs(SHOTS, exist_ok=True)
+RX_TEST_PATH = os.path.join(TMP_DIR, "rx-test.png")
 ERR = []
 
 
@@ -80,7 +85,7 @@ with sync_playwright() as p:
         "1ff3ff610000001c4944415478da63f8cfc0f01f8a1906130c0000c0"
         "0e04b6e0b93ad80000000049454e44ae426082"
     )
-    open("/tmp/rx-test.png", "wb").write(png)
+    open(RX_TEST_PATH, "wb").write(png)
 
     page.fill("#brand", "Pregabalin 75 mg ")
     page.wait_for_timeout(400)
@@ -93,7 +98,7 @@ with sync_playwright() as p:
     page.fill("#batch", "PT-9911")
     page.fill("#expiry", "2027-09")
 
-    page.set_input_files("input[type='file']", "/tmp/rx-test.png")
+    page.set_input_files("input[type='file']", RX_TEST_PATH)
     page.wait_for_timeout(600)
     log("Photo selected shows filename", "rx-test.png" in page.locator("body").inner_text())
 

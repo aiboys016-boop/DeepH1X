@@ -121,18 +121,32 @@
   }
 }
 
-/* DeepH1X: print only the A4 register sheet */
+/* DeepH1X: print only the A4 landscape register sheet */
 @media print {
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body * { visibility: hidden; }
   #print-sheet, #print-sheet * { visibility: visible; }
   #print-sheet {
+    display: block !important;
     position: absolute !important;
     inset: 0 !important;
+    width: 100% !important;
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
     overflow: visible !important;
     border-radius: 0 !important;
+    background: #fff !important;
   }
+  #print-sheet > div {
+    min-width: 0 !important;
+    padding: 0 !important;
+  }
+  #print-sheet thead { display: table-header-group; }
+  #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
   @page { size: A4 landscape; margin: 10mm; }
 }

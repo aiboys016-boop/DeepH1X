@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   BarChart3,
   BookOpenCheck,
+  HelpCircle,
   LogOut,
   AlertTriangle,
   Printer,
@@ -125,6 +126,14 @@ export function AppSidebar() {
                 <Link href="/">
                   <BarChart3 className="h-4 w-4 text-violet-600" />
                   <span>{t("navDashboard")}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={isActive("/guide")} tooltip={t("navGuide")}>
+                <Link href="/guide">
+                  <HelpCircle className="h-4 w-4 text-sky-600" />
+                  <span>{t("navGuide")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

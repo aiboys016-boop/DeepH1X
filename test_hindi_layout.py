@@ -1,7 +1,10 @@
 """Hindi-mode layout check: Devanagari labels must not break layout at any width."""
+import os
 import sys
+import tempfile
 from playwright.sync_api import sync_playwright
 
+TMP_DIR = tempfile.gettempdir()
 BASE = "http://localhost:3000"
 ROUTES = ["/", "/entry", "/h1-register", "/xstock", "/print"]
 VIEWPORTS = [(390, 844), (768, 1024), (1440, 900)]
@@ -31,7 +34,7 @@ with sync_playwright() as p:
             print(f"{'PASS' if ok else 'FAIL'}  {w}px  {route:14s} overflow={over}  h1='{title[:34]}'")
             if not ok:
                 ERR.append(f"{w}px {route}")
-            pg.screenshot(path=f"/tmp/hi-{w}-{route.strip('/') or 'home'}.png")
+            pg.screenshot(path=os.path.join(TMP_DIR, f"hi-{w}-{route.strip('/') or 'home'}.png"))
         print(f"{'PASS' if not errs else 'FAIL'}  {w}px  no JS errors ({len(errs)})")
         if errs:
             ERR.append(f"{w}px js:{errs[:2]}")

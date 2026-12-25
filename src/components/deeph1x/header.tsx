@@ -14,12 +14,15 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { useLanguage } from "@/lib/i18n";
+import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 
 const LABELS: Record<string, string> = {
   entry: "navNewEntry",
   "h1-register": "navRegister",
   xstock: "navXStock",
   print: "navPrint",
+  owner: "navOwner",
+  guide: "navGuide",
 };
 
 export default function Header() {
@@ -61,7 +64,11 @@ export default function Header() {
           })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label="Language">
+      <div className="ml-auto flex items-center gap-2">
+        <div className="hidden sm:block">
+          <ConnectionStatusBadge />
+        </div>
+        <div className="flex items-center gap-1 rounded-lg border p-0.5" role="group" aria-label="Language">
         <button
           type="button"
           onClick={() => setLang("en")}
@@ -76,6 +83,7 @@ export default function Header() {
         >
           हिंदी
         </button>
+        </div>
       </div>
     </div>
   );

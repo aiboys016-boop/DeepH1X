@@ -24,6 +24,8 @@ frontend:
         # the client bundle. Set them in Amplify console → App settings →
         # Environment variables; this line forwards them into the build.
         - env | grep -E '^NEXT_PUBLIC_' >> .env.production || true
+        - pnpm exec tsc --noEmit
+        - pnpm run test:unit
         - pnpm run build
   artifacts:
     baseDirectory: .next

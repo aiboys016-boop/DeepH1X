@@ -1,7 +1,10 @@
 """DeepH1X smoke test: demo login -> all 5 home routes, JS errors + overflow."""
+import os
 import sys
+import tempfile
 from playwright.sync_api import sync_playwright
 
+TMP_DIR = tempfile.gettempdir()
 BASE = "http://localhost:3000"
 results = []
 
@@ -19,7 +22,7 @@ with sync_playwright() as p:
     page.goto(BASE + "/login", wait_until="domcontentloaded")
     page.wait_for_timeout(1500)
     check("login page loads", "DeepH1X" in page.content() or "Sign in" in page.content())
-    page.screenshot(path="/tmp/login.png")
+    page.screenshot(path=os.path.join(TMP_DIR, "login.png"))
 
     # One-tap demo login
     btn = page.locator("button:has-text('Demo')").first
@@ -31,7 +34,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(4000)
     check("redirects after demo login", page.url.rstrip("/") in (BASE, BASE + "/"), page.url)
     page.wait_for_timeout(3000)
-    page.screenshot(path="/tmp/dashboard.png")
+    page.screenshot(path=os.path.join(TMP_DIR, "dashboard.png"))
     body = page.content()
     check("dashboard shows pharmacy name", "Shree Ganesh" in body)
 
@@ -40,7 +43,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(2500)
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         check(f"{route} loads", needle in page.content(), f"overflow={overflow}")
-        page.screenshot(path=f"/tmp/{route.replace('/', '_')}.png")
+        page.screenshot(path=os.path.join(TMP_DIR, f"{route.replace('/', '_')}.png"))
 
     # Mobile 390px entry
     page.set_viewport_size({"width": 390, "height": 844})
@@ -48,7 +51,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(2500)
     overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
     check("entry 390px no horizontal overflow", not overflow)
-    page.screenshot(path="/tmp/entry_390.png")
+    page.screenshot(path=os.path.join(TMP_DIR, "entry_390.png"))
 
     print("JS errors:", len(errors))
     for e in errors[:8]:

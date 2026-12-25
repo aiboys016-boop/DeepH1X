@@ -7,12 +7,116 @@
 // middleware saw "no session" and bounced the user back to /login.
 // localStorage is origin-scoped and works in top-level windows AND
 // iframes, so the session survives navigation either way.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { DEMO_USER_ID } from "@/lib/powersync/seed";
+
+const AUTH_STORAGE_KEY = "deeph1x-auth";
+const DEMO_LOGIN_ENABLED = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
 let browserClient: SupabaseClient | null = null;
 
+export function isSupabaseConfigured(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  return /^https?:\/\//.test(url) && anonKey.length > 0;
+}
+
+function readLocalSession(): Session | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Session;
+    return parsed?.user?.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalSession(session: Session | null): void {
+  if (typeof window === "undefined") return;
+  if (!session) {
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    return;
+  }
+  window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+}
+
+function createOfflineStubClient(): SupabaseClient {
+  const notConfiguredError = new Error(
+    "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local (or use Demo login for local offline mode)."
+  );
+
+  const auth = {
+    getSession: async () => ({
+      data: { session: readLocalSession() },
+      error: null,
+    }),
+    signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+      if (DEMO_LOGIN_ENABLED && email === "demo@deeph1x.com" && password === "DeepH1X@123") {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const session = {
+          access_token: "local-offline-demo-token",
+          refresh_token: "local-offline-demo-refresh",
+          token_type: "bearer",
+          expires_in: 86400,
+          expires_at: nowSec + 86400,
+          user: {
+            id: DEMO_USER_ID,
+            aud: "authenticated",
+            role: "authenticated",
+            email: "demo@deeph1x.com",
+            user_metadata: { full_name: "Rajesh Gupta" },
+            app_metadata: { provider: "local-offline" },
+            created_at: new Date().toISOString(),
+          },
+        } as unknown as Session;
+        writeLocalSession(session);
+        return { data: { user: session.user, session }, error: null };
+      }
+      return { data: { user: null, session: null }, error: notConfiguredError };
+    },
+    signUp: async () => ({ data: { user: null, session: null }, error: notConfiguredError }),
+    signOut: async () => {
+      writeLocalSession(null);
+      return { error: null };
+    },
+    onAuthStateChange: () => ({
+      data: { subscription: { unsubscribe: () => {} } },
+    }),
+  };
+
+  const storageBucket = () => ({
+    upload: async () => ({ data: null, error: notConfiguredError }),
+    createSignedUrl: async () => ({ data: null, error: notConfiguredError }),
+    remove: async () => ({ data: null, error: notConfiguredError }),
+  });
+
+  const dbTable = () => ({
+    upsert: async () => ({ data: null, error: notConfiguredError }),
+    insert: async () => ({ data: null, error: notConfiguredError }),
+    update: () => ({ eq: async () => ({ data: null, error: notConfiguredError }) }),
+    delete: () => ({ eq: async () => ({ data: null, error: notConfiguredError }) }),
+    select: () => ({
+      eq: async () => ({ data: null, error: notConfiguredError }),
+      maybeSingle: async () => ({ data: null, error: notConfiguredError }),
+    }),
+  });
+
+  return {
+    auth,
+    storage: { from: storageBucket },
+    from: dbTable,
+  } as unknown as SupabaseClient;
+}
+
 export function getSupabaseBrowserClient(): SupabaseClient {
   if (browserClient) return browserClient;
+
+  if (!isSupabaseConfigured()) {
+    browserClient = createOfflineStubClient();
+    return browserClient;
+  }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -22,7 +126,7 @@ export function getSupabaseBrowserClient(): SupabaseClient {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storageKey: "deeph1x-auth",
+      storageKey: AUTH_STORAGE_KEY,
       storage: typeof window !== "undefined" ? window.localStorage : undefined,
     },
   });

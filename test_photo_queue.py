@@ -1,8 +1,12 @@
 """Offline photo queue: capture with the cloud blocked, verify durable local
 staging (survives reload), then drain the queue on reconnect."""
+import os
 import sys
+import tempfile
 from playwright.sync_api import sync_playwright
 
+TMP_DIR = tempfile.gettempdir()
+RX_OFFLINE_PATH = os.path.join(TMP_DIR, "rx-offline.png")
 BASE = "http://localhost:3000"
 CLOUD = "**dnovayqxgahdkdgdmdny.supabase.co/**"
 ERR = []
@@ -41,7 +45,7 @@ with sync_playwright() as p:
         "1ff3ff610000001c4944415478da63f8cfc0f01f8a1906130c0000c0"
         "0e04b6e0b93ad80000000049454e44ae426082"
     )
-    open("/tmp/rx-offline.png", "wb").write(png)
+    open(RX_OFFLINE_PATH, "wb").write(png)
 
     page.fill("#brand", "Pregabalin 75 mg ")
     page.wait_for_timeout(300)
@@ -53,7 +57,7 @@ with sync_playwright() as p:
     page.fill("#mfr", "Sun Pharma")
     page.fill("#batch", "OF-1234")
     page.fill("#expiry", "2027-10")
-    page.set_input_files("input[type='file']", "/tmp/rx-offline.png")
+    page.set_input_files("input[type='file']", RX_OFFLINE_PATH)
     page.wait_for_timeout(500)
     page.get_by_role("button", name="Save Entry").click()
     page.wait_for_timeout(6000)
@@ -73,7 +77,7 @@ with sync_playwright() as p:
     log("Pending banner shown in register", "local queue mein hain" in reg)
     log("Row shows 'Photo pending'", "Photo pending" in reg)
     log("Row shows the offline patient", "Offline Photo Patient" in reg)
-    page.screenshot(path="/tmp/queue-pending.png", full_page=True)
+    page.screenshot(path=os.path.join(TMP_DIR, "queue-pending.png"), full_page=True)
 
     # --- durability: reload keeps the queued photo (IndexedDB) ---
     page.reload(wait_until="domcontentloaded")
@@ -126,7 +130,7 @@ with sync_playwright() as p:
     page.fill("#mfr", "Sun Pharma")
     page.fill("#batch", "AR-5555")
     page.fill("#expiry", "2027-11")
-    page.set_input_files("input[type='file']", "/tmp/rx-offline.png")
+    page.set_input_files("input[type='file']", RX_OFFLINE_PATH)
     page.wait_for_timeout(400)
     page.get_by_role("button", name="Save Entry").click()
     page.wait_for_timeout(6000)
@@ -143,7 +147,7 @@ with sync_playwright() as p:
     log("Auto-drain on 'online' event", "local queue mein hain" not in body(page))
 
     log("No JavaScript errors", len(js) == 0, "; ".join(js[:3]))
-    page.screenshot(path="/tmp/queue-drained.png", full_page=True)
+    page.screenshot(path=os.path.join(TMP_DIR, "queue-drained.png"), full_page=True)
     b.close()
 
 print("\nRESULT:", "ALL PASS" if not ERR else f"{len(ERR)} FAILED -> {ERR}")

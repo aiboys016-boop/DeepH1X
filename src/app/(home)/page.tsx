@@ -17,6 +17,7 @@ import { retentionUntil, daysLeft } from "@/lib/compliance";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 
 function KpiCard({
   value,
@@ -74,7 +75,7 @@ export default function DashboardPage() {
     { title: t("qaNewEntry"), desc: t("qaNewEntryDesc"), href: "/entry", icon: PlusCircle, bg: "bg-teal-50 text-teal-700" },
     { title: t("qaX"), desc: t("qaXDesc"), href: "/xstock", icon: Scale, bg: "bg-rose-50 text-rose-700" },
     { title: t("qaPrint"), desc: t("qaPrintDesc"), href: "/print", icon: Printer, bg: "bg-amber-50 text-amber-700" },
-    { title: "Owner check", desc: "Batch, reg. no., gaps, backdating", href: "/owner", icon: AlertTriangle, bg: "bg-red-50 text-red-700" },
+    { title: t("qaOwner"), desc: t("qaOwnerDesc"), href: "/owner", icon: AlertTriangle, bg: "bg-red-50 text-red-700" },
     { title: t("qaGap"), desc: t("qaGapDesc"), href: "/h1-register", icon: Eye, bg: "bg-green-50 text-green-700" },
   ];
 
@@ -93,11 +94,39 @@ export default function DashboardPage() {
     <main className="p-6">
       <div className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight">{t("dashTitle")}</h1>
-        <p className="mt-1 flex items-center gap-2 text-muted-foreground">
-          Welcome to {currentPharmacy?.name ?? "your pharmacy"}
-          <Badge variant="secondary" className="text-green-700">Offline-first · Synced</Badge>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
+          {t("dashWelcome")} {currentPharmacy?.name ?? "your pharmacy"}
+          <ConnectionStatusBadge />
         </p>
       </div>
+
+      {/* Clear 3-step guide so first-time staff immediately know the workflow */}
+      <section className="mb-6 rounded-xl border bg-card p-4 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("dashFlowTitle")}
+        </h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          {[
+            { title: t("dashStep1Title"), desc: t("dashStep1Desc"), href: "/entry", icon: PlusCircle, accent: "bg-teal-50 text-teal-700" },
+            { title: t("dashStep2Title"), desc: t("dashStep2Desc"), href: "/xstock", icon: Scale, accent: "bg-rose-50 text-rose-700" },
+            { title: t("dashStep3Title"), desc: t("dashStep3Desc"), href: "/print", icon: Printer, accent: "bg-amber-50 text-amber-700" },
+          ].map((step) => (
+            <Link
+              key={step.href}
+              href={step.href}
+              className="flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-primary/50 hover:bg-muted/40"
+            >
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${step.accent}`}>
+                <step.icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">{step.title}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{step.desc}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <div className="grid max-[1024px]:grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard value={String(thisMonth)} label={`${t("dashH1Entries")} · ${new Date().toLocaleString(lang === "hi" ? "hi" : "en", { month: "short" })} ${year}`} icon={<BookOpenCheck className="h-7 w-7" />} tone="teal" href="/h1-register" cta={t("dashViewRegister")} />
@@ -153,7 +182,7 @@ export default function DashboardPage() {
               );
             })}
             {registers.h1Entries.length === 0 && (
-              <p className="text-sm text-muted-foreground">Koi H1 entry nahi hai — pehli entry banayein.</p>
+              <p className="text-sm text-muted-foreground">{t("dashEmptyH1")}</p>
             )}
           </CardContent>
         </Card>
@@ -181,10 +210,10 @@ export default function DashboardPage() {
               );
             })}
             {xDrugs.length === 0 && (
-              <p className="text-sm text-muted-foreground">Abhi koi X stock nahi hai.</p>
+              <p className="text-sm text-muted-foreground">{t("dashEmptyX")}</p>
             )}
             <Button asChild variant="outline" className="mt-2">
-              <Link href="/xstock">Open ledger →</Link>
+              <Link href="/xstock">{t("dashOpenLedger")} →</Link>
             </Button>
           </CardContent>
         </Card>
