@@ -155,7 +155,18 @@ export default function EntryPage() {
       const saved = await registers.addH1Entry(values);
       toast.success(`Entry saved — Serial ${saved.serial_no}`);
       if (andNew) {
-        setForm(initialForm);
+        // Keep batch-level fields: the next sale is usually the same drug/batch.
+        // Clear the per-patient and per-prescription fields.
+        setForm((prev) => ({
+          ...initialForm,
+          brand_name: prev.brand_name,
+          unit: prev.unit,
+          supply_date: prev.supply_date,
+          bill_no: prev.bill_no,
+          manufacturer: prev.manufacturer,
+          batch_no: prev.batch_no,
+          expiry_month: prev.expiry_month,
+        }));
         setPhoto(null);
         setPhotoFile(null);
         window.scrollTo({ top: 0, behavior: "smooth" });
