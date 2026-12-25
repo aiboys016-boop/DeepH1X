@@ -1,0 +1,23 @@
+# dependencies & build output
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+
+# env & secrets (never commit real values)
+.env
+.env.*
+!.env.example
+*.pem
+.netrc
+
+# OS / editor / tooling caches
+.DS_Store
+.vscode/
+.idea/
+.cache/
+.pnpm-store/
+__pycache__/
+*.log

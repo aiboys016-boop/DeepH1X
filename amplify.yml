@@ -1,0 +1,35 @@
+version: 1
+# AWS Amplify Hosting build spec — DeepH1X (Next.js 15 App Router, SSR)
+#
+# Amplify's managed Next.js adapter converts `.next` into a deployment:
+# static + prerendered pages go to the CDN, server-rendered routes + server
+# actions run in the compute function. SSR is supported in ap-south-1 (Mumbai),
+# which is the region this app should be deployed to (Indian pharmacy data).
+#
+# NOTE: the adapter fails the build on Next.js < 15.5.15.
+# This repo is pinned to next@15.5.31 — do not downgrade without re-checking.
+
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - node -v
+        # pnpm pinned via package.json "packageManager"; corepack reads it.
+        - corepack enable
+        - pnpm -v
+        - pnpm install --frozen-lockfile
+    build:
+      commands:
+        # NEXT_PUBLIC_* vars must exist at build time — they are inlined into
+        # the client bundle. Set them in Amplify console → App settings →
+        # Environment variables; this line forwards them into the build.
+        - env | grep -E '^NEXT_PUBLIC_' >> .env.production || true
+        - pnpm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*

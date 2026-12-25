@@ -1,0 +1,150 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import Link from "next/link";
+import {
+  BarChart3,
+  BookOpenCheck,
+  LogOut,
+  Printer,
+  PlusCircle,
+  Scale,
+  ShieldCheck,
+  Wifi,
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarSeparator,
+} from "@/components/ui/sidebar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import useAuth from "@/hooks/use-auth";
+import { useLanguage } from "@/lib/i18n";
+
+const REGISTER_NAV = [
+  { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-600" },
+  { key: "navRegister", url: "/h1-register", icon: BookOpenCheck, color: "text-amber-600" },
+  { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-600" },
+  { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-600" },
+];
+
+export function AppSidebar() {
+  const pathname = usePathname();
+  const { currentUser, currentPharmacy, logout } = useAuth();
+  const { t } = useLanguage();
+
+  const isActive = (url: string) => pathname === url;
+
+  return (
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarHeader className="gap-2">
+        <div className="flex items-center gap-2.5 px-2 py-1.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div className="group-data-[collapsible=icon]:hidden">
+            <p className="text-base font-extrabold leading-tight tracking-tight">
+              Deep<em className="not-italic text-primary">H1X</em>
+            </p>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              {t("complianceRegister")}
+            </p>
+          </div>
+        </div>
+        {/* Pharmacy switcher */}
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm group-data-[collapsible=icon]:hidden"
+          title={currentPharmacy?.name ?? "Pharmacy"}
+        >
+          <span className="h-2 w-2 shrink-0 rounded-full bg-green-600" />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">
+              {currentPharmacy?.name ?? "No pharmacy"}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {currentPharmacy?.license_number ?? "—"}
+              {currentPharmacy?.city ? ` · ${currentPharmacy.city}` : ""}
+            </span>
+          </span>
+        </button>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("navRegisterGroup")}</SidebarGroupLabel>
+          <SidebarMenu>
+            {REGISTER_NAV.map((item) => (
+              <SidebarMenuItem key={item.url}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActive(item.url)}
+                  tooltip={t(item.key)}
+                >
+                  <a href={item.url}>
+                    <item.icon className={`h-4 w-4 ${item.color}`} />
+                    <span>{t(item.key)}</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("navOverviewGroup")}</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === "/"} tooltip={t("navDashboard")}>
+                <Link href="/">
+                  <BarChart3 className="h-4 w-4 text-violet-600" />
+                  <span>{t("navDashboard")}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarSeparator />
+        <div className="flex items-center gap-2 rounded-lg border bg-green-50 px-2.5 py-2 text-xs font-medium text-green-800 group-data-[collapsible=icon]:hidden">
+          <Wifi className="h-3.5 w-3.5 shrink-0" />
+          <span>{t("offlineSynced")}</span>
+        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              onClick={logout}
+              tooltip={currentUser?.email ?? "Account"}
+              className="hover:bg-sidebar-accent"
+            >
+              <Avatar className="h-8 w-8">
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-bold">
+                  {(currentUser?.full_name ?? currentUser?.email ?? "D").slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
+                <span className="block truncate text-sm font-medium">
+                  {currentUser?.full_name ?? currentUser?.email ?? "Demo"}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {t("registeredPharmacist")}
+                </span>
+              </span>
+              <LogOut className="h-4 w-4 group-data-[collapsible=icon]:hidden" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
