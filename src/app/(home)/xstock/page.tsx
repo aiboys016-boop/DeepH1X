@@ -43,8 +43,8 @@ interface XForm {
 
 const initialForm: XForm = {
   txn_date: localIsoDate(),
-  drug_name: "Ketamine HCl 50 mg/ml",
-  manufacturer: "Zydus Cadila",
+  drug_name: "",
+  manufacturer: "",
   qty_received: "",
   supplier_name: "",
   supplier_address: "",
@@ -66,7 +66,7 @@ export default function XStockPage() {
   const isReadOnly = !authLoading && !canWrite;
   const { t } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id, role);
-  const [selectedDrug, setSelectedDrug] = useState<string>("Ketamine HCl 50 mg/ml");
+  const [selectedDrug, setSelectedDrug] = useState<string>("");
   const [type, setType] = useState<"received" | "supplied">("received");
   const [supplyType, setSupplyType] = useState<"retail" | "written_order">("retail");
   const [rxDuplicateRetained, setRxDuplicateRetained] = useState(true);
@@ -80,11 +80,24 @@ export default function XStockPage() {
     () => Array.from(new Set(registers.xEntries.map((e) => e.drug_name))),
     [registers.xEntries]
   );
-  const rows = useMemo(
-    () => registers.xEntries.filter((e) => e.drug_name === selectedDrug),
-    [registers.xEntries, selectedDrug]
+  const xDrugOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...drugNames,
+          ...registers.drugs.filter((d) => d.schedule === "X").map((d) => d.name),
+        ])
+      ).sort(),
+    [drugNames, registers.drugs]
   );
-  const balance = registers.balanceFor(selectedDrug);
+  const activeDrug = drugNames.includes(selectedDrug) ? selectedDrug : (drugNames[0] ?? "");
+  const rows = useMemo(
+    () => (activeDrug ? registers.xEntries.filter((e) => e.drug_name === activeDrug) : []),
+    [registers.xEntries, activeDrug]
+  );
+  const balance = activeDrug
+    ? registers.balanceFor(activeDrug)
+    : { opening: 0, received: 0, supplied: 0, closing: 0 };
 
   // Running balance in chronological order.
   const ledger = useMemo(() => {
@@ -100,10 +113,15 @@ export default function XStockPage() {
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const save = async () => {
+    const cleanDrug = form.drug_name.trim();
+    if (!cleanDrug) {
+      toast.error("Please enter or choose a Schedule X medicine name.");
+      return;
+    }
     setSaving(true);
     try {
       const values: NewXEntry = {
-        drug_name: form.drug_name,
+        drug_name: cleanDrug,
         entry_type: type,
         txn_date: form.txn_date,
         manufacturer: form.manufacturer || null,
@@ -132,7 +150,8 @@ export default function XStockPage() {
             }),
       };
       await registers.addXEntry(values);
-      toast.success(`Schedule X entry recorded — ${form.drug_name}`);
+      toast.success(`Schedule X entry recorded — ${cleanDrug}`);
+      setSelectedDrug(cleanDrug);
       setForm(initialForm);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed");
@@ -142,7 +161,7 @@ export default function XStockPage() {
   };
 
   return (
-    <main className="p-6">
+    <main className="p-4 md:p-6">
       {isReadOnly && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
@@ -158,7 +177,7 @@ export default function XStockPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => router.push("/print")}>
+          <Button variant="outline" onClick={() => router.push("/print?type=x")}>
             <Printer className="mr-2 h-4 w-4" /> {t("xPrintPages")}
           </Button>
           <Button onClick={() => document.getElementById("xEntryForm")?.scrollIntoView({ behavior: "smooth" })}>
@@ -181,10 +200,10 @@ export default function XStockPage() {
             type="button"
             onClick={() => setSelectedDrug(d)}
             className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${
-              selectedDrug === d ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-muted-foreground/40"
+              activeDrug === d ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-muted-foreground/40"
             }`}
           >
-            {d} <Badge variant={selectedDrug === d ? "secondary" : "destructive"}>X</Badge>
+            {d} <Badge variant={activeDrug === d ? "secondary" : "destructive"}>X</Badge>
             <span className="font-mono text-xs">{registers.balanceFor(d).closing}</span>
           </button>
         ))}
@@ -215,14 +234,14 @@ export default function XStockPage() {
           <Table className="min-w-[780px]">
             <TableHeader>
               <TableRow>
-                <TableHead>(i) Date</TableHead>
+                <TableHead>Date <span className="text-[10px] font-normal text-muted-foreground">(i)</span></TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Qty</TableHead>
-                <TableHead>Running Balance</TableHead>
-                <TableHead>(vi) Batch / Lot</TableHead>
-                <TableHead>(ii)/(vii) Supplier / Patient</TableHead>
-                <TableHead>(viii) Rx Ref.</TableHead>
-                <TableHead>(ix) Bill</TableHead>
+                <TableHead>Balance</TableHead>
+                <TableHead>Batch / Lot <span className="text-[10px] font-normal text-muted-foreground">(vi)</span></TableHead>
+                <TableHead>Supplier / Patient <span className="text-[10px] font-normal text-muted-foreground">(ii/vii)</span></TableHead>
+                <TableHead>Rx Ref. <span className="text-[10px] font-normal text-muted-foreground">(viii)</span></TableHead>
+                <TableHead>Bill <span className="text-[10px] font-normal text-muted-foreground">(ix)</span></TableHead>
                 <TableHead>Rx Copy</TableHead>
               </TableRow>
             </TableHeader>
@@ -230,7 +249,7 @@ export default function XStockPage() {
               {ledger.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
-                    No entries for this drug yet.
+                    {activeDrug ? "No entries for this medicine yet." : "Add your first Schedule X entry below."}
                   </TableCell>
                 </TableRow>
               )}
@@ -239,13 +258,13 @@ export default function XStockPage() {
                   <TableCell>{r.txn_date}</TableCell>
                   <TableCell>
                     <Badge variant={r.entry_type === "received" ? "default" : "destructive"}>
-                      {r.entry_type === "received" ? "Received (ii)" : "Supplied (iv)"}
+                      {r.entry_type === "received" ? "Received" : "Supplied"}
                     </Badge>
                     {r.supply_type === "written_order" && (
-                      <Badge variant="outline" className="ml-1">Written Order (65(9)(b))</Badge>
+                      <Badge variant="outline" className="ml-1" title="Rule 65(9)(b)">Written Order</Badge>
                     )}
                     {r.repeat_dispensed === 1 && (
-                      <Badge variant="secondary" className="ml-1">Repeat (65(11))</Badge>
+                      <Badge variant="secondary" className="ml-1" title="Rule 65(11)">Repeat</Badge>
                     )}
                   </TableCell>
                   <TableCell className="tabular-nums">
@@ -309,41 +328,69 @@ export default function XStockPage() {
           </div>
 
           <div>
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">(i) · (iii) — Transaction &amp; Drug</p>
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+              1. Medicine &amp; Date
+              <span className="text-[11px] font-normal text-muted-foreground">Rule 65(21) (i), (iii)</span>
+            </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <Label htmlFor="xDate">Date of Transaction <span className="text-destructive">*</span></Label>
+                <Label htmlFor="xDate">{t("xDate")} <span className="text-destructive">*</span></Label>
                 <Input id="xDate" type="date" className="mt-1.5" value={form.txn_date} onChange={set("txn_date")} />
               </div>
               <div>
-                <Label htmlFor="xDrug">Name of Drug <span className="text-destructive">*</span></Label>
-                <Input id="xDrug" className="mt-1.5" value={form.drug_name} onChange={set("drug_name")} />
+                <Label htmlFor="xDrug">{t("xDrugName")} <span className="text-destructive">*</span></Label>
+                <Input
+                  id="xDrug"
+                  list="xDrugList"
+                  className="mt-1.5"
+                  placeholder="Choose or type Schedule X drug"
+                  value={form.drug_name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const match = registers.xEntries.find(
+                      (r) => r.drug_name.trim().toLowerCase() === val.trim().toLowerCase() && (r.manufacturer ?? "").trim()
+                    );
+                    setForm((f) => ({
+                      ...f,
+                      drug_name: val,
+                      manufacturer: f.manufacturer.trim() ? f.manufacturer : (match?.manufacturer ?? f.manufacturer),
+                    }));
+                  }}
+                />
+                <datalist id="xDrugList">
+                  {xDrugOptions.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
               <div>
-                <Label htmlFor="xMfr">Manufacturer&apos;s Name <span className="text-destructive">*</span></Label>
-                <Input id="xMfr" className="mt-1.5" value={form.manufacturer} onChange={set("manufacturer")} />
+                <Label htmlFor="xMfr">{t("lblManufacturer")} <span className="text-destructive">*</span></Label>
+                <Input id="xMfr" className="mt-1.5" placeholder="e.g. Sun Pharma" value={form.manufacturer} onChange={set("manufacturer")} />
               </div>
             </div>
           </div>
 
           {type === "received" && (
             <div>
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">(ii) — Quantity Received &amp; Supplier</p>
+              <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+                2. Purchase Details (Supplier)
+                <span className="text-[11px] font-normal text-muted-foreground">Rule 65(21) (ii)</span>
+              </p>
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <Label htmlFor="xQtyRec">Quantity Received <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xQtyRec">{t("xQtyRec")} <span className="text-destructive">*</span></Label>
                   <Input id="xQtyRec" type="number" min={1} className="mt-1.5" value={form.qty_received} onChange={set("qty_received")} />
                 </div>
                 <div>
-                  <Label htmlFor="xSup">Supplier Name <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSup">{t("xSupplierName")} <span className="text-destructive">*</span></Label>
                   <Input id="xSup" className="mt-1.5" value={form.supplier_name} onChange={set("supplier_name")} />
                 </div>
                 <div>
-                  <Label htmlFor="xSupLic">Supplier Licence No. <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSupLic">{t("xSupplierLic")} <span className="text-destructive">*</span></Label>
                   <Input id="xSupLic" className="mt-1.5" value={form.supplier_licence_no} onChange={set("supplier_licence_no")} />
                 </div>
                 <div className="sm:col-span-2">
-                  <Label htmlFor="xSupAddr">Supplier Address <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSupAddr">{t("xSupplierAddr")} <span className="text-destructive">*</span></Label>
                   <Input id="xSupAddr" className="mt-1.5" value={form.supplier_address} onChange={set("supplier_address")} />
                 </div>
               </div>
@@ -352,7 +399,10 @@ export default function XStockPage() {
 
           {type === "supplied" && (
             <div>
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">(iv) · (vii) · (viii) — Supplied, Patient &amp; Prescription</p>
+              <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+                2. Sale Details (Patient &amp; Rx)
+                <span className="text-[11px] font-normal text-muted-foreground">Rule 65(21) (iv), (vii), (viii)</span>
+              </p>
               <div className="mb-4 grid w-full gap-2 sm:max-w-xl sm:grid-cols-2">
                 <button
                   type="button"
@@ -422,12 +472,12 @@ export default function XStockPage() {
                     </label>
                     <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/20 px-3.5 py-3">
                       <input type="checkbox" checked={repeatAuthorised} onChange={(e) => setRepeatAuthorised(e.target.checked)} className="h-5 w-5 accent-teal-700" />
-                      <span className="text-sm font-semibold">Authorized by prescriber</span>
+                      <span className="text-sm font-semibold">Authorized by doctor</span>
                     </label>
                   </div>
                   {repeatDispensed && !repeatAuthorised && (
                     <p className="mt-2 text-sm font-medium text-destructive">
-                      Repeat dispensing requires prescriber authorization — saving is blocked without it.
+                      Repeat dispensing requires doctor authorization — saving is blocked without it.
                     </p>
                   )}
                 </>
@@ -444,18 +494,21 @@ export default function XStockPage() {
           )}
 
           <div>
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">(vi) · (ix) · (x) — Batch, Bill &amp; Signature</p>
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
+              3. Batch &amp; Bill
+              <span className="text-[11px] font-normal text-muted-foreground">Rule 65(21) (vi), (ix), (x)</span>
+            </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <Label htmlFor="xBatch">Batch No. / Lot No. <span className="text-destructive">*</span></Label>
+                <Label htmlFor="xBatch">{t("xBatch")} <span className="text-destructive">*</span></Label>
                 <Input id="xBatch" className="mt-1.5" value={form.batch_no} onChange={set("batch_no")} />
               </div>
               <div>
-                <Label htmlFor="xBill">Bill No. <span className="text-destructive">*</span></Label>
+                <Label htmlFor="xBill">{t("xBill")} <span className="text-destructive">*</span></Label>
                 <Input id="xBill" className="mt-1.5" value={form.bill_no} onChange={set("bill_no")} />
               </div>
               <div>
-                <Label htmlFor="xBillDate">Bill Date <span className="text-destructive">*</span></Label>
+                <Label htmlFor="xBillDate">{t("xBillDate")} <span className="text-destructive">*</span></Label>
                 <Input id="xBillDate" type="date" className="mt-1.5" value={form.bill_date} onChange={set("bill_date")} />
               </div>
             </div>

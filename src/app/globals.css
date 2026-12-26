@@ -44,38 +44,38 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
+  --radius: 0.7rem;
+  --background: oklch(0.968 0.005 185);
+  --foreground: oklch(0.165 0.015 215);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
+  --card-foreground: oklch(0.165 0.015 215);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.527 0.107 182.4);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --popover-foreground: oklch(0.165 0.015 215);
+  --primary: oklch(0.455 0.112 178);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.945 0.008 190);
+  --secondary-foreground: oklch(0.22 0.02 210);
+  --muted: oklch(0.948 0.006 195);
+  --muted-foreground: oklch(0.48 0.018 215);
+  --accent: oklch(0.94 0.018 182);
+  --accent-foreground: oklch(0.24 0.05 182);
+  --destructive: oklch(0.545 0.225 25);
+  --border: oklch(0.895 0.008 210);
+  --input: oklch(0.88 0.01 210);
+  --ring: oklch(0.52 0.105 178);
   --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-2: oklch(0.56 0.12 180);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.527 0.107 182.4);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --sidebar: oklch(0.215 0.032 192);
+  --sidebar-foreground: oklch(0.935 0.01 185);
+  --sidebar-primary: oklch(0.62 0.13 178);
+  --sidebar-primary-foreground: oklch(0.14 0.025 192);
+  --sidebar-accent: oklch(0.295 0.042 188);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.62 0.13 178);
 }
 
 .dark {
@@ -127,6 +127,20 @@
     background: #fff !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  /* Collapse the sidebar flex slot so the sheet uses the full A4 width with zero left gap. */
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  header,
+  nav[aria-label="Mobile navigation"] {
+    display: none !important;
+  }
+  [data-slot="sidebar-inset"] {
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
   body * { visibility: hidden; }
   #print-sheet, #print-sheet * { visibility: visible; }

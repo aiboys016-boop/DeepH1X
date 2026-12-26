@@ -103,6 +103,29 @@ t("prescriber reg no is required (blank and spaces rejected)", () => {
   assert.ok(rc.prescriberRegError("   ") !== null);
   assert.equal(rc.prescriberRegError(" UPMC-1 "), null);
 });
+t("doctorSuggestions: matches name or reg no, dedupes, sorts by frequency", () => {
+  const sample = [
+    { serial_no: "H1-2026-0001", supply_date: "2026-12-20", batch_no: "B1", manufacturer: "Cipla", prescriber_name: "Dr. A. Sharma", prescriber_reg_no: "UPMC-11", prescriber_address: "Clinic A", patient_name: "P1", patient_address: "Addr 1", brand_name: "Alprazolam 0.5", qty_supplied: 10 },
+    { serial_no: "H1-2026-0002", supply_date: "2026-12-21", batch_no: "B2", manufacturer: "Sun Pharma", prescriber_name: "Dr. B. Verma", prescriber_reg_no: "DMC-22", prescriber_address: "Clinic B", patient_name: "P2", patient_address: "Addr 2", brand_name: "Cefixime 200", qty_supplied: 5 },
+    { serial_no: "H1-2026-0003", supply_date: "2026-12-22", batch_no: "B3", manufacturer: "Abbott", prescriber_name: "Dr. A. Sharma", prescriber_reg_no: "UPMC-11", prescriber_address: "Clinic A", patient_name: "P3", patient_address: "Addr 3", brand_name: "Alprazolam 0.5", qty_supplied: 10 },
+  ];
+  assert.equal(rc.doctorSuggestions(sample, "").length, 0);
+  const byName = rc.doctorSuggestions(sample, "sharma");
+  assert.equal(byName.length, 1);
+  assert.equal(byName[0].count, 2);
+  assert.equal(byName[0].prescriber_reg_no, "UPMC-11");
+  const byReg = rc.doctorSuggestions(sample, "dmc-22");
+  assert.equal(byReg.length, 1);
+  assert.equal(byReg[0].prescriber_name, "Dr. B. Verma");
+});
+t("lastManufacturerForDrug: returns latest non-empty manufacturer or null", () => {
+  const sample = [
+    { serial_no: "H1-2026-0002", supply_date: "2026-12-22", batch_no: "B2", manufacturer: "", prescriber_name: "Dr. A", prescriber_reg_no: "R1", prescriber_address: "C", patient_name: "P", patient_address: "A", brand_name: "Alprazolam 0.5", qty_supplied: 10 },
+    { serial_no: "H1-2026-0001", supply_date: "2026-12-21", batch_no: "B1", manufacturer: "Sun Pharma", prescriber_name: "Dr. A", prescriber_reg_no: "R1", prescriber_address: "C", patient_name: "P", patient_address: "A", brand_name: "Alprazolam 0.5", qty_supplied: 10 },
+  ];
+  assert.equal(rc.lastManufacturerForDrug(sample, "alprazolam"), "Sun Pharma");
+  assert.equal(rc.lastManufacturerForDrug(sample, "tramadol"), null);
+});
 
 // --- schedule detection (wrong schedule = wrong register = legal risk) ---
 t("Ketamine HCl is detected as Schedule X (abbreviation)", () => {

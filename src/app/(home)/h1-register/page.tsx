@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { localIsoDate, monthStartIsoDate } from "@/lib/local-date";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, FileText, Printer, RefreshCw, Upload } from "lucide-react";
-import toast from "react-hot-toast";
+import { AlertTriangle, BookOpen, LayoutGrid, PenLine, PlusCircle, Printer, SlidersHorizontal } from "lucide-react";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
@@ -23,6 +22,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+function fmtINDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+
+function fmtExpiry(ym: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(ym ?? "");
+  return m ? `${m[2]}/${m[1]}` : ym;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { currentPharmacy } = useAuth();
@@ -32,43 +41,13 @@ export default function RegisterPage() {
   const [to, setTo] = useState(() => localIsoDate());
   const [drug, setDrug] = useState("All drugs");
   const [query, setQuery] = useState("");
-
-  const viewRxPhoto = async (entry: { prescription_id: string | null; serial_no: string }) => {
-    if (!entry.prescription_id) {
-      toast("No prescription photo attached to this entry.", { icon: "ℹ️" });
-      return;
-    }
-    // The image uploads in the background, so the row can still be "pending"
-    // for a few seconds right after saving — poll briefly before reporting.
-    let record = registers.prescriptions.find((p) => p.id === entry.prescription_id) ?? null;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      if (record?.storage_path) break;
-      record = await registers.getPrescription(entry.prescription_id);
-      if (record?.storage_path) break;
-      await new Promise((r) => setTimeout(r, 1200));
-    }
-    if (!record) {
-      toast("Photo record not found — refresh and try again.", { icon: "⚠️" });
-      return;
-    }
-    if (!record.storage_path) {
-      toast(
-        `Photo upload is pending (${record.file_name ?? "photo"}). Re-open once online.`,
-        { icon: "📴" }
-      );
-      return;
-    }
-    try {
-      const url = await registers.openPrescription(record);
-      if (url) window.open(url, "_blank", "noopener");
-      else toast("Could not open photo.", { icon: "⚠️" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Photo load failed");
-    }
-  };
+  const [showFilters, setShowFilters] = useState(false);
+  const [mobileView, setMobileView] = useState<"cards" | "notebook">("cards");
 
   const year = new Date().getFullYear();
+  const currentMonthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const gaps = registers.serialGaps(year);
+  const nextSerialNo = registers.nextSerial(year);
 
   function exportCSV() {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -93,56 +72,20 @@ export default function RegisterPage() {
       if (from && e.supply_date < from) return false;
       if (to && e.supply_date > to) return false;
       if (drug !== "All drugs" && e.molecule !== drug) return false;
-      if (q && !`${e.patient_name} ${e.prescriber_name} ${e.batch_no} ${e.serial_no}`.toLowerCase().includes(q)) return false;
+      if (q && !`${e.patient_name} ${e.prescriber_name} ${e.prescriber_reg_no ?? ""} ${e.brand_name} ${e.molecule ?? ""} ${e.bill_no ?? ""} ${e.batch_no} ${e.serial_no}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [registers.h1Entries, from, to, drug, query]);
+
+  const blankRows = filtered.length > 0 && filtered.length < 6 ? Math.min(2, 6 - filtered.length) : 0;
 
   const drugOptions = useMemo(
     () => ["All drugs", ...Array.from(new Set(registers.h1Entries.map((e) => e.molecule).filter(Boolean)))],
     [registers.h1Entries]
   );
 
-  // The background syncer uploads photos from its own store instance — re-read
-  // the register whenever it reports progress, and when the tab regains focus.
-  useEffect(() => {
-    const onUploaded = () => void registers.refresh();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void registers.refresh();
-    };
-    window.addEventListener("deeph1x:photos-uploaded", onUploaded);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.removeEventListener("deeph1x:photos-uploaded", onUploaded);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registers.refresh]);
-
-  const pendingPhotos = registers.prescriptions.filter((p) => (p.photo_pending ?? 0) === 1 && !p.storage_path);
-  const rxByEntry = new Map(registers.prescriptions.map((p) => [p.id, p]));
-  const [retrying, setRetrying] = useState(false);
-
-  const retryPhotos = async () => {
-    setRetrying(true);
-    try {
-      const { attempted, uploaded } = await registers.retryPendingUploads();
-      if (attempted === 0) {
-        toast("No pending photos in local queue.", { icon: "ℹ️" });
-      } else if (uploaded === 0) {
-        toast.error("Upload failed — check your internet connection and retry.");
-      } else {
-        toast.success(
-          uploaded === 1 ? "1 photo uploaded." : `${uploaded} photos uploaded.`
-        );
-      }
-    } finally {
-      setRetrying(false);
-    }
-  };
-
   return (
-    <main className="p-6">
+    <main className="p-4 md:p-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{t("regTitle")}</h1>
@@ -151,45 +94,123 @@ export default function RegisterPage() {
             <Badge variant="outline">Rule 65(3)(1)</Badge>
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCSV}>{t("exportCSV")}</Button>
-          <Button onClick={() => router.push("/print")}>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <Button className="col-span-2 w-full sm:order-3 sm:w-auto" onClick={() => router.push("/entry")}>
+            <PlusCircle className="mr-2 h-4 w-4" /> {t("navNewEntry")}
+          </Button>
+          <Button variant="outline" className="w-full sm:order-1 sm:w-auto" onClick={exportCSV}>
+            {t("exportCSV")}
+          </Button>
+          <Button variant="outline" className="w-full sm:order-2 sm:w-auto" onClick={() => router.push("/print")}>
             <Printer className="mr-2 h-4 w-4" /> {t("printRegister")}
           </Button>
         </div>
       </div>
 
-      {pendingPhotos.length > 0 && (
-        <div className="mb-6 flex flex-wrap items-start gap-3 rounded-lg border border-sky-200 border-l-4 border-l-sky-500 bg-sky-50 p-3.5 text-sm text-sky-900">
-          <Upload className="mt-0.5 h-4 w-4 shrink-0" />
-          <p className="min-w-0 flex-1">
-            <strong>
-              {pendingPhotos.length} prescription photo{pendingPhotos.length === 1 ? "" : "s"} pending upload.
-            </strong>{" "}
-            Your entry is saved — retry now or it will upload automatically when online.
-          </p>
-          <Button size="sm" variant="outline" disabled={retrying} onClick={retryPhotos}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${retrying ? "animate-spin" : ""}`} />
-            {retrying ? "Retrying…" : "Retry now"}
-          </Button>
-        </div>
-      )}
-
       {gaps.length > 0 && (
-        <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-3.5 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p className="flex-1">
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 border-l-4 border-l-amber-500 bg-amber-50 p-3.5 text-sm text-amber-900">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <p className="min-w-[200px] flex-1">
             <strong>Missing serial number(s): {gaps.join(", ")}.</strong> Document the reason in your audit log before inspection.
           </p>
-          <button type="button" className="font-semibold underline" onClick={() => router.push("/owner")}>
-            Owner Check →
+          <button type="button" className="shrink-0 font-semibold underline" onClick={() => router.push("/owner")}>
+            Inspection Check →
           </button>
         </div>
       )}
 
-      <Card className="overflow-hidden p-0">
-        <div className="p-5 pb-0">
-          <div className="mb-5 flex flex-wrap items-end gap-3">
+      <Card className="gap-0 overflow-hidden border-slate-400/80 bg-[#FFFDF7] p-0 shadow-md">
+        {/* Authentic physical Schedule H1 register book cover/page header */}
+        <div className="border-b-[3px] border-double border-slate-700 bg-gradient-to-b from-slate-50 to-[#FAF6EC] px-4 py-3 text-center md:px-6 md:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <BookOpen className="h-3.5 w-3.5 text-teal-700" />
+              Rule 65(3)(h) · Digital H1 Book
+            </span>
+            <span className="font-mono">{currentMonthLabel}</span>
+          </div>
+          <h2 className="mt-1.5 text-sm font-extrabold uppercase tracking-[0.12em] text-slate-900 md:text-base">
+            Schedule H1 — Separate Register of Sale
+          </h2>
+          <p className="mt-0.5 text-[11px] text-slate-600 md:text-xs">
+            <strong className="text-slate-900">{currentPharmacy?.name ?? "My Pharmacy"}</strong>
+            {currentPharmacy?.license_number ? ` · D.L. No.: ${currentPharmacy.license_number}` : ""}
+            {" · "}
+            <span className="text-rose-800">Retain 3 Years · No Erasures</span>
+          </p>
+        </div>
+
+        <div className="border-b border-slate-200 bg-white/80 p-3.5 pb-2 md:p-4 md:pb-0">
+          {/* Mobile: Search + View toggle (Cards | Notebook) + compact collapsible Date/Drug filters */}
+          <div className="mb-2 flex items-center gap-2 md:hidden">
+            <div className="min-w-0 flex-1">
+              <Label htmlFor="q-mobile" className="sr-only">{t("regSearch")}</Label>
+              <Input
+                id="q-mobile"
+                className="h-9 bg-background text-sm"
+                placeholder="Search medicine, patient, bill…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <div className="inline-flex shrink-0 overflow-hidden rounded-md border bg-background p-0.5">
+              <button
+                type="button"
+                aria-label="Card view"
+                onClick={() => setMobileView("cards")}
+                className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors ${
+                  mobileView === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Notebook view"
+                onClick={() => setMobileView("notebook")}
+                className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors ${
+                  mobileView === "notebook" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant={showFilters ? "secondary" : "outline"}
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              aria-label="Toggle filters"
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
+          </div>
+          {showFilters && (
+            <div className="mb-3 space-y-2.5 rounded-lg border bg-muted/20 p-3 md:hidden">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="min-w-0">
+                  <Label htmlFor="from-m" className="text-xs">{t("regFrom")}</Label>
+                  <Input id="from-m" type="date" className="mt-1 px-2 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} />
+                </div>
+                <div className="min-w-0">
+                  <Label htmlFor="to-m" className="text-xs">{t("regTo")}</Label>
+                  <Input id="to-m" type="date" className="mt-1 px-2 text-xs" value={to} onChange={(e) => setTo(e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="drug-m" className="text-xs">{t("regDrug")}</Label>
+                <select id="drug-m" className="mt-1 h-9 w-full rounded-md border bg-background px-2.5 text-sm" value={drug} onChange={(e) => setDrug(e.target.value)}>
+                  {drugOptions.map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Desktop: Full filter row */}
+          <div className="mb-5 hidden flex-wrap items-end gap-3 md:flex">
             <div className="min-w-[140px] flex-1">
               <Label htmlFor="from">{t("regFrom")}</Label>
               <Input id="from" type="date" className="mt-1.5" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -206,159 +227,254 @@ export default function RegisterPage() {
                 ))}
               </select>
             </div>
-            <div className="min-w-[180px] flex-[1.6]">
+            <div className="min-w-[200px] flex-[1.8]">
               <Label htmlFor="q">{t("regSearch")}</Label>
-              <Input id="q" className="mt-1.5" placeholder="Patient, doctor, batch, serial…" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <Input id="q" className="mt-1.5" placeholder="Patient, doctor, medicine, bill, batch, serial…" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
         </div>
 
-        {/* Mobile: one card per entry (table is unreadable on a phone) */}
-        <div className="space-y-3 p-4 md:hidden">
-          {filtered.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t("regNoResults")}</p>
-          )}
-          {filtered.map((e) => {
-            const rx = e.prescription_id ? rxByEntry.get(e.prescription_id) : undefined;
-            const pending = rx ? (rx.photo_pending ?? 0) === 1 && !rx.storage_path : false;
-            return (
-              <div key={e.id} className="rounded-lg border bg-background p-3.5 text-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold">{e.serial_no}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {e.supply_date} · <span className="font-mono">{formatEntryTime(e.created_at)}</span>
-                  </span>
+        {/* Mobile: Ruled Notebook Cards view OR real swipeable Register Book table */}
+        {mobileView === "cards" ? (
+          <div className="space-y-2.5 p-3.5 md:hidden">
+            {filtered.length === 0 && (
+              <p className="py-8 text-center text-sm text-muted-foreground">{t("regNoResults")}</p>
+            )}
+            {filtered.map((e) => (
+                <div
+                  key={e.id}
+                  className="overflow-hidden rounded-md border border-slate-300 border-l-[3px] border-l-rose-400/80 bg-[#FFFDF8] text-sm shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-mono text-[11px] font-bold text-slate-900">{e.serial_no}</span>
+                      <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] text-green-700">{t("regSynced")}</Badge>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-slate-600 tabular-nums">
+                      {fmtINDate(e.supply_date)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-200 px-3 py-2">
+                    <p className="min-w-0 break-words font-semibold leading-snug text-slate-900">{e.brand_name}</p>
+                    <span className="shrink-0 font-mono text-xs font-bold text-teal-800 tabular-nums">
+                      ×{e.qty_supplied}
+                    </span>
+                  </div>
+                  <dl className="divide-y divide-slate-200/70 text-xs">
+                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
+                      <dt className="text-slate-500">Patient</dt>
+                      <dd className="min-w-0 break-words font-medium text-slate-900">{e.patient_name}</dd>
+                    </div>
+                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
+                      <dt className="text-slate-500">Doctor</dt>
+                      <dd className="min-w-0 break-words text-slate-800">
+                        {e.prescriber_name}
+                        {e.prescriber_reg_no ? <span className="text-slate-500"> ({e.prescriber_reg_no})</span> : null}
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
+                      <dt className="text-slate-500">Batch</dt>
+                      <dd className="min-w-0 break-words font-mono text-[11px] text-slate-800">
+                        {e.batch_no} · Exp {fmtExpiry(e.expiry_month)}
+                      </dd>
+                    </div>
+                    {e.bill_no && (
+                      <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
+                        <dt className="text-slate-500">Bill</dt>
+                        <dd className="font-mono text-[11px] text-slate-800">{e.bill_no}</dd>
+                      </div>
+                    )}
+                  </dl>
                 </div>
-                <p className="mt-2 font-semibold">{e.brand_name}</p>
-                <p className="text-xs text-muted-foreground">Qty {e.qty_supplied} · {e.unit}</p>
-                <dl className="mt-2 grid grid-cols-[88px_1fr] gap-x-2 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">Patient</dt>
-                  <dd className="break-words">{e.patient_name}</dd>
-                  <dt className="text-muted-foreground">Doctor</dt>
-                  <dd className="break-words">{e.prescriber_name}{e.prescriber_reg_no ? ` (${e.prescriber_reg_no})` : ""}</dd>
-                  <dt className="text-muted-foreground">Batch</dt>
-                  <dd className="break-words">{e.batch_no} · exp {e.expiry_month}</dd>
-                  <dt className="text-muted-foreground">Bill</dt>
-                  <dd className="font-mono">{e.bill_no ?? "—"}</dd>
-                </dl>
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  {pending ? (
-                    <Badge variant="outline" className="border-sky-300 text-sky-700">Photo pending</Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-green-700">{t("regSynced")}</Badge>
+            ))}
+          </div>
+        ) : (
+          <div className="p-3 md:hidden">
+            <p className="mb-2 text-[11px] text-slate-500">Swipe left/right to read all register columns →</p>
+            <div className="overflow-x-auto rounded-md border border-slate-300 bg-[#FFFDF8]">
+              <table className="w-full min-w-[760px] border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-800">
+                    <th className="sticky left-0 z-10 border-b-2 border-r border-slate-400 border-l-[4px] border-double border-l-rose-400 bg-[#F3EFE4] px-2 py-2 text-left font-bold">(a) S. No.</th>
+                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(b) Date</th>
+                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(c) Doctor</th>
+                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(d) Patient</th>
+                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(e) Medicine · Qty</th>
+                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(f) Mfr · Batch · Exp</th>
+                    <th className="border-b-2 border-slate-300 px-2 py-2 text-center font-bold">Bill</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">{t("regNoResults")}</td>
+                    </tr>
                   )}
-                  {rx && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => viewRxPhoto(e)} aria-label="View prescription photo">
-                      <FileText className="mr-1.5 h-4 w-4" /> Rx photo
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                  {filtered.map((e, idx) => {
+                    const rowBg = idx % 2 === 1 ? "bg-[#F8F6EF]" : "bg-[#FFFDF7]";
+                    return (
+                      <tr key={e.id} className={rowBg}>
+                        <td className={`sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 px-2 py-2 font-mono font-bold text-[#1B3A6B] whitespace-nowrap ${rowBg}`}>
+                          {e.serial_no.replace(/^H1-\d{4}-/, "")}
+                        </td>
+                        <td className="border-b border-r border-slate-300 px-2 py-2 whitespace-nowrap font-mono text-slate-800">{fmtINDate(e.supply_date)}</td>
+                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
+                          <span className="font-medium">{e.prescriber_name}</span>
+                          {e.prescriber_reg_no && <span className="block font-mono text-[10px] text-slate-500">{e.prescriber_reg_no}</span>}
+                        </td>
+                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
+                          <span className="font-medium">{e.patient_name}</span>
+                          <span className="block text-[10px] text-slate-500">{e.patient_address}</span>
+                        </td>
+                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-900">
+                          <span className="font-medium">{e.brand_name}</span>
+                          <span className="block text-[10px] text-slate-500">Qty {e.qty_supplied} · {e.unit}</span>
+                        </td>
+                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
+                          {e.manufacturer}
+                          <span className="block font-mono text-[10px] text-slate-500">{e.batch_no} · Exp {fmtExpiry(e.expiry_month)}</span>
+                        </td>
+                        <td className="border-b border-slate-300 px-2 py-2 text-center align-top">
+                          <span className="block font-mono text-[10px] text-slate-600">{e.bill_no ?? "—"}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {/* Next blank ruled line waiting for sale entry */}
+                  <tr className="cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" onClick={() => router.push("/entry")}>
+                    <td className="sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 bg-teal-50/35 px-2 py-2.5 font-mono text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                      {nextSerialNo.replace(/^H1-\d{4}-/, "")}
+                    </td>
+                    <td colSpan={6} className="border-b border-slate-300 px-2 py-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                        + Add next entry ({nextSerialNo})
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
 
         <div className="hidden overflow-x-auto md:block">
-          <Table className="min-w-[860px]">
+          <Table className="w-full table-fixed border-collapse text-xs">
             <TableHeader>
-              <TableRow>
-                <TableHead>(a) Serial</TableHead>
-                <TableHead>(b) Date · Entry time</TableHead>
-                <TableHead>(c) Prescriber</TableHead>
-                <TableHead>(d) Patient</TableHead>
-                <TableHead>(e) Drug · Qty</TableHead>
-                <TableHead>(f) Manufacturer · Batch · Expiry</TableHead>
-                <TableHead>(g) Sign.</TableHead>
-                <TableHead>Bill</TableHead>
-                <TableHead>Rx Photo</TableHead>
-                <TableHead>Status</TableHead>
+              <TableRow className="border-b-2 border-slate-400 bg-[#F3EFE4] hover:bg-[#F3EFE4]">
+                <TableHead className="w-[126px] whitespace-normal border-r border-l-[4px] border-double border-r-slate-300 border-l-rose-400 px-3 font-bold text-slate-800">(a) S. No.</TableHead>
+                <TableHead className="w-[100px] whitespace-normal border-r border-slate-300 px-2 font-bold text-slate-800">(b) Date · Time</TableHead>
+                <TableHead className="whitespace-normal border-r border-slate-300 px-2 font-bold text-slate-800">(c) Prescriber / Doctor</TableHead>
+                <TableHead className="whitespace-normal border-r border-slate-300 px-2 font-bold text-slate-800">(d) Patient</TableHead>
+                <TableHead className="whitespace-normal border-r border-slate-300 px-2 font-bold text-slate-800">(e) Medicine · Qty</TableHead>
+                <TableHead className="w-[156px] whitespace-normal border-r border-slate-300 px-2 font-bold text-slate-800">(f) Mfr · Batch · Exp</TableHead>
+                <TableHead className="w-[54px] whitespace-normal px-2 text-center font-bold text-slate-800">(g) Sign.</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="border-l-[4px] border-double border-l-rose-400 py-10 text-center text-sm text-muted-foreground">
                     {t("regNoResults")}
                   </TableCell>
                 </TableRow>
               )}
-              {filtered.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell className="font-mono text-xs font-semibold">{e.serial_no}</TableCell>
-                  <TableCell>
-                    {e.supply_date}
-                    <span className="block font-mono text-[11px] text-muted-foreground">{formatEntryTime(e.created_at)}</span>
+              {filtered.map((e, idx) => (
+                  <TableRow
+                    key={e.id}
+                    className={`border-b border-slate-300/90 transition-colors hover:bg-teal-50/40 ${
+                      idx % 2 === 1 ? "bg-[#F8F6EF]" : "bg-[#FFFDF7]"
+                    }`}
+                  >
+                    <TableCell className="whitespace-normal border-r border-l-[4px] border-double border-r-slate-300/90 border-l-rose-400 px-3 align-top">
+                      <span className="block font-mono text-[10px] text-slate-500">
+                        {e.serial_no.replace(/-\d+$/, "")}-
+                      </span>
+                      <span className="block font-mono text-sm font-extrabold leading-tight text-[#1B3A6B]">
+                        {e.serial_no.replace(/^H1-\d{4}-/, "")}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] font-medium text-emerald-700">
+                        ● {t("regSynced")}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal border-r border-slate-300/90 px-2 align-top">
+                      <span className="block whitespace-nowrap font-mono text-[11px] font-medium text-slate-900">
+                        {fmtINDate(e.supply_date)}
+                      </span>
+                      <span className="block font-mono text-[10px] text-slate-500">{formatEntryTime(e.created_at)}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words border-r border-slate-300/90 px-2 align-top">
+                      <span className="block font-medium text-[#1B3A6B]">{e.prescriber_name}</span>
+                      {e.prescriber_reg_no && (
+                        <span className="block font-mono text-[10px] text-slate-600">Reg: {e.prescriber_reg_no}</span>
+                      )}
+                      <span className="block text-[11px] text-slate-600">{e.prescriber_address}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words border-r border-slate-300/90 px-2 align-top">
+                      <span className="block font-medium text-[#1B3A6B]">{e.patient_name}</span>
+                      <span className="block text-[11px] text-slate-600">{e.patient_address}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words border-r border-slate-300/90 px-2 align-top">
+                      <span className="block font-semibold text-slate-900">{e.brand_name}</span>
+                      <span className="block text-[11px] text-slate-700">
+                        Qty <strong>{e.qty_supplied}</strong> · {e.unit}
+                      </span>
+                      {e.bill_no && (
+                        <span className="mt-0.5 block font-mono text-[10px] text-slate-500">Bill: {e.bill_no}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words border-r border-slate-300/90 px-2 align-top">
+                      <span className="block font-medium text-slate-900">{e.manufacturer}</span>
+                      <span className="block font-mono text-[10px] text-slate-600">
+                        B: {e.batch_no}
+                      </span>
+                      <span className="block font-mono text-[10px] text-slate-600">
+                        Exp: {fmtExpiry(e.expiry_month)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-2 text-center align-top">
+                      <span
+                        title="Signed on printed register (Rule 65(3)(1)(g))"
+                        className="mx-auto inline-flex h-7 w-7 items-center justify-center rounded-md border border-dashed border-slate-300 bg-white/70 text-slate-500"
+                      >
+                        <PenLine className="h-3.5 w-3.5" />
+                      </span>
+                    </TableCell>
+                  </TableRow>
+              ))}
+              {/* Blank ruled lines mimicking a real open Schedule H1 register book */}
+              {Array.from({ length: blankRows }).map((_, i) => (
+                <TableRow
+                  key={`blank-${i}`}
+                  onClick={i === 0 ? () => router.push("/entry") : undefined}
+                  className={`h-11 border-b border-slate-300/80 ${
+                    i === 0 ? "cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" : "bg-[#FFFDF7]/60"
+                  }`}
+                >
+                  <TableCell className="border-r border-l-[4px] border-double border-r-slate-300/80 border-l-rose-400 px-3 font-mono text-[11px] text-slate-500">
+                    {i === 0 ? nextSerialNo.replace(/^H1-\d{4}-/, "") : "—"}
                   </TableCell>
-                  <TableCell>
-                    {e.prescriber_name}
-                    <span className="block text-xs text-muted-foreground">{e.prescriber_address}</span>
+                  <TableCell className="border-r border-slate-300/80 px-2" />
+                  <TableCell colSpan={4} className="border-r border-slate-300/80 px-2">
+                    {i === 0 ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 shadow-xs">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        Add next entry ({nextSerialNo})
+                      </span>
+                    ) : null}
                   </TableCell>
-                  <TableCell>
-                    {e.patient_name}
-                    <span className="block text-xs text-muted-foreground">{e.patient_address}</span>
-                  </TableCell>
-                  <TableCell>
-                    {e.brand_name}
-                    <span className="block text-xs text-muted-foreground">Qty {e.qty_supplied} · {e.unit}</span>
-                  </TableCell>
-                  <TableCell>
-                    {e.manufacturer}
-                    <span className="block text-xs text-muted-foreground">{e.batch_no} · exp {e.expiry_month}</span>
-                  </TableCell>
-                  <TableCell>✍</TableCell>
-                  <TableCell className="font-mono text-xs">{e.bill_no ?? "—"}</TableCell>
-                  <TableCell>
-                    {(() => {
-                      const rx = e.prescription_id ? rxByEntry.get(e.prescription_id) : undefined;
-                      const pending = rx ? (rx.photo_pending ?? 0) === 1 && !rx.storage_path : false;
-                      return (
-                        <button
-                          type="button"
-                          data-testid="rx-photo"
-                          aria-label={
-                            !rx
-                              ? "No prescription photo attached"
-                              : pending
-                                ? "Prescription photo upload pending"
-                                : "View prescription photo"
-                          }
-                          title={
-                            !rx
-                              ? "No prescription photo attached"
-                              : pending
-                                ? "Photo upload pending"
-                                : "View prescription photo"
-                          }
-                          onClick={() => viewRxPhoto(e)}
-                          className={`relative flex h-8 w-8 items-center justify-center rounded-md border hover:border-primary hover:text-primary ${
-                            !rx ? "bg-muted/40 text-muted-foreground/50" : pending ? "border-sky-300 bg-sky-50 text-sky-700" : "bg-muted/40"
-                          }`}
-                        >
-                          <FileText className="h-4 w-4" />
-                          {pending && (
-                            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-sky-500" />
-                          )}
-                        </button>
-                      );
-                    })()}
-                  </TableCell>
-                  <TableCell>
-                    {(() => {
-                      const rx = e.prescription_id ? rxByEntry.get(e.prescription_id) : undefined;
-                      const pending = rx ? (rx.photo_pending ?? 0) === 1 && !rx.storage_path : false;
-                      if (!rx) return <Badge variant="secondary" className="text-green-700">{t("regSynced")}</Badge>;
-                      if (pending) return <Badge variant="outline" className="border-sky-300 text-sky-700">Photo pending</Badge>;
-                      return <Badge variant="secondary" className="text-green-700">{t("regSynced")}</Badge>;
-                    })()}
-                  </TableCell>
+                  <TableCell className="px-2" />
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
-        <div className="flex items-center justify-between bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-          <span>{t("regShowing")} {filtered.length} {t("regOf")} {registers.h1Entries.length} {t("regEntries")}</span>
-          <span>December 2026</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-slate-400/80 bg-[#F3EFE4] px-4 py-2.5 text-[11px] font-medium text-slate-700">
+          <span>
+            {t("regShowing")} <strong>{filtered.length}</strong> {t("regOf")} {registers.h1Entries.length} {t("regEntries")}
+          </span>
+          <span className="text-slate-600">
+            Rule 65(3)(h): Maintain at time of supply · Preserve 3 yrs from last entry
+          </span>
         </div>
       </Card>
     </main>

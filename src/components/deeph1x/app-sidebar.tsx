@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   HelpCircle,
   LogOut,
+  NotebookPen,
   AlertTriangle,
   Printer,
   PlusCircle,
@@ -14,7 +15,6 @@ import {
   Settings,
   ShieldCheck,
 } from "lucide-react";
-import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 import {
   Sidebar,
   SidebarContent,
@@ -34,17 +34,18 @@ import { useLanguage } from "@/lib/i18n";
 import { can } from "@/lib/roles";
 
 const DAILY_NAV = [
-  { key: "navDashboard", url: "/", icon: BarChart3, color: "text-violet-600" },
-  { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-600" },
-  { key: "navRegister", url: "/h1-register", icon: BookOpenCheck, color: "text-amber-600" },
-  { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-600" },
+  { key: "navDashboard", url: "/", icon: BarChart3, color: "text-sky-300" },
+  { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-300" },
+  { key: "navRegister", url: "/h1-register", icon: BookOpenCheck, color: "text-amber-300" },
+  { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-300" },
 ];
 
 const MORE_NAV = [
-  { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-600" },
+  { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-300" },
+  { key: "navCustomReg", url: "/registers", icon: NotebookPen, color: "text-emerald-300" },
 ];
 
-const OWNER_NAV = { url: "/owner", label: "Owner check", icon: AlertTriangle, color: "text-red-600" };
+const OWNER_NAV = { url: "/owner", label: "Inspection Check", icon: AlertTriangle, color: "text-red-300" };
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -57,16 +58,16 @@ export function AppSidebar() {
 
   return (
     <Sidebar variant="inset" collapsible="icon">
-      <SidebarHeader className="gap-2">
-        <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <SidebarHeader className="gap-2.5 pt-3">
+        <div className="flex items-center gap-2.5 px-2 py-1">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-slate-950 shadow-sm shadow-teal-500/30">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div className="group-data-[collapsible=icon]:hidden">
-            <p className="text-base font-extrabold leading-tight tracking-tight">
-              Deep<em className="not-italic text-primary">H1X</em>
+            <p className="text-base font-extrabold leading-tight tracking-tight text-white">
+              Deep<em className="not-italic text-teal-300">H1X</em>
             </p>
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-100/60">
               {t("complianceRegister")}
             </p>
           </div>
@@ -75,15 +76,15 @@ export function AppSidebar() {
         <Link
           href="/settings"
           onClick={closeMobile}
-          className="flex w-full items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-left shadow-sm transition-colors hover:border-primary/50 group-data-[collapsible=icon]:hidden"
+          className="flex w-full items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-2.5 py-2 text-left transition-colors hover:border-teal-400/50 hover:bg-white/[0.1] group-data-[collapsible=icon]:hidden"
           title={t("navSettings")}
         >
-          <span className="h-2 w-2 shrink-0 rounded-full bg-green-600" />
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">
+            <span className="block truncate text-sm font-semibold text-white">
               {currentPharmacy?.name ?? "My Pharmacy"}
             </span>
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block truncate text-[11px] text-teal-100/65">
               {currentPharmacy?.license_number ?? "Add licence no."}
               {currentPharmacy?.city ? ` · ${currentPharmacy.city}` : ""}
             </span>
@@ -148,7 +149,7 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip={t("navSettings")}>
                 <Link href="/settings" onClick={closeMobile}>
-                  <Settings className="h-4 w-4 text-slate-600" />
+                  <Settings className="h-4 w-4 text-slate-300" />
                   <span>{t("navSettings")}</span>
                 </Link>
               </SidebarMenuButton>
@@ -156,7 +157,7 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={isActive("/guide")} tooltip={t("navGuide")}>
                 <Link href="/guide" onClick={closeMobile}>
-                  <HelpCircle className="h-4 w-4 text-sky-600" />
+                  <HelpCircle className="h-4 w-4 text-sky-300" />
                   <span>{t("navGuide")}</span>
                 </Link>
               </SidebarMenuButton>
@@ -167,9 +168,6 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarSeparator />
-        <div className="px-2 py-1 group-data-[collapsible=icon]:hidden">
-          <ConnectionStatusBadge />
-        </div>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -178,20 +176,20 @@ export function AppSidebar() {
               tooltip={currentUser?.email ?? "Account"}
               className="hover:bg-sidebar-accent"
             >
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-primary text-primary-foreground text-xs font-bold">
+              <Avatar className="h-8 w-8 ring-1 ring-white/20">
+                <AvatarFallback className="bg-teal-500/25 text-teal-200 text-xs font-bold">
                   {(currentUser?.full_name ?? currentUser?.email ?? "D").slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <span className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
-                <span className="block truncate text-sm font-medium">
+                <span className="block truncate text-sm font-medium text-white">
                   {currentUser?.full_name ?? currentUser?.email ?? "Demo"}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground">
+                <span className="block truncate text-[11px] text-teal-100/60">
                   {t("registeredPharmacist")}
                 </span>
               </span>
-              <LogOut className="h-4 w-4 group-data-[collapsible=icon]:hidden" />
+              <LogOut className="h-4 w-4 text-teal-100/60 group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

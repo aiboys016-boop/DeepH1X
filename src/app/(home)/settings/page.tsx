@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Building2, CheckCircle2, Lock } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
+import { useLanguage } from "@/lib/i18n";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
 import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ const EMPTY_FORM: PharmacyForm = {
 
 export default function SettingsPage() {
   const { currentPharmacy, role, loading, refresh } = useAuth();
+  const { t } = useLanguage();
   const { db, isReady } = usePowerSync();
   const [form, setForm] = useState<PharmacyForm>(EMPTY_FORM);
   const [fetching, setFetching] = useState(true);
@@ -106,12 +108,12 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!currentPharmacy?.id) return;
     if (!isOwner) {
-      toast.error("Only the pharmacy owner can update these details.");
+      toast.error(t("setOwnerOnly"));
       return;
     }
     const cleanName = form.name.trim();
     if (!cleanName) {
-      toast.error("Pharmacy name is required.");
+      toast.error(t("setNameRequired"));
       return;
     }
     setSaving(true);
@@ -142,7 +144,7 @@ export default function SettingsPage() {
           .execute();
       }
       await refresh();
-      toast.success("Pharmacy details saved.");
+      toast.success(t("setSavedToast"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save pharmacy details.");
     } finally {
@@ -152,8 +154,8 @@ export default function SettingsPage() {
 
   if (loading || fetching) {
     return (
-      <main className="p-6">
-        <p className="text-sm text-muted-foreground">Loading pharmacy settings…</p>
+      <main className="p-4 md:p-6">
+        <p className="text-sm text-muted-foreground">{t("setLoading")}</p>
       </main>
     );
   }
@@ -161,16 +163,14 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-2xl p-4 md:p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Pharmacy Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          These details appear in your sidebar, dashboard, and printed A4 register header.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("setTitle")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("setSubtitle")}</p>
       </div>
 
       {!isOwner && (
         <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>Only the pharmacy owner can edit store details.</p>
+          <p>{t("setOwnerOnly")}</p>
         </div>
       )}
 
@@ -178,16 +178,14 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Building2 className="h-5 w-5 text-primary" />
-            Store &amp; Licence Details
+            {t("setCardTitle")}
           </CardTitle>
-          <CardDescription>
-            Keep your Drug Licence No. accurate for inspection printouts.
-          </CardDescription>
+          <CardDescription>{t("setCardDesc")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="ph-name">Pharmacy name <span className="text-destructive">*</span></Label>
+              <Label htmlFor="ph-name">{t("setName")} <span className="text-destructive">*</span></Label>
               <Input
                 id="ph-name"
                 value={form.name}
@@ -200,7 +198,7 @@ export default function SettingsPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="ph-lic">Drug Licence No.</Label>
+                <Label htmlFor="ph-lic">{t("setLic")}</Label>
                 <Input
                   id="ph-lic"
                   value={form.license_number}
@@ -210,7 +208,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ph-gst">GST Number (optional)</Label>
+                <Label htmlFor="ph-gst">{t("setGst")}</Label>
                 <Input
                   id="ph-gst"
                   value={form.gst_number}
@@ -222,7 +220,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ph-addr">Street address</Label>
+              <Label htmlFor="ph-addr">{t("setAddr")}</Label>
               <Input
                 id="ph-addr"
                 value={form.address}
@@ -234,21 +232,21 @@ export default function SettingsPage() {
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label htmlFor="ph-city">City</Label>
+                <Label htmlFor="ph-city">{t("setCity")}</Label>
                 <Input id="ph-city" value={form.city} onChange={set("city")} disabled={!isOwner} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ph-state">State</Label>
+                <Label htmlFor="ph-state">{t("setState")}</Label>
                 <Input id="ph-state" value={form.state} onChange={set("state")} disabled={!isOwner} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ph-pin">Pincode</Label>
+                <Label htmlFor="ph-pin">{t("setPin")}</Label>
                 <Input id="ph-pin" value={form.pincode} onChange={set("pincode")} disabled={!isOwner} />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ph-phone">Phone</Label>
+              <Label htmlFor="ph-phone">{t("setPhone")}</Label>
               <Input
                 id="ph-phone"
                 value={form.phone}
@@ -261,7 +259,7 @@ export default function SettingsPage() {
             {isOwner && (
               <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                {saving ? "Saving…" : "Save changes"}
+                {saving ? t("setSaving") : t("setSave")}
               </Button>
             )}
           </form>

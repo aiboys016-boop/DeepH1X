@@ -10,7 +10,6 @@ import Header from "@/components/deeph1x/header";
 import MobileNav from "@/components/deeph1x/mobile-nav";
 import LandingPage from "@/components/deeph1x/landing-page";
 import { LanguageProvider } from "@/lib/i18n";
-import PrescriptionSync from "@/components/deeph1x/prescription-sync";
 import SyncRejectionsBanner from "@/components/deeph1x/sync-rejections-banner";
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
@@ -53,7 +52,6 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset>
         <Header />
-        <PrescriptionSync />
         <SyncRejectionsBanner />
         <div className="flex-1 pb-20 md:pb-0">{children}</div>
         <MobileNav />

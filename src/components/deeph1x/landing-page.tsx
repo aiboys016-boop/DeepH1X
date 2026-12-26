@@ -259,8 +259,8 @@ export default function LandingPage() {
             <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
               <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Schedule H1 register (51 drugs)</li>
               <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Schedule X stock ledger (16 drugs)</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Prescription photos &amp; A4 PDF print</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Owner check &amp; EN / हिंदी mode</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Instant A4 PDF &amp; print register</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Inspection Check &amp; EN / हिंदी mode</li>
             </ul>
             <Button asChild className="mt-6 w-full">
               <Link href="/register">Start Free</Link>

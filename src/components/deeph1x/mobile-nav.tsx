@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpenCheck, Home, PlusCircle, Printer, Scale } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 const ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/entry", label: "Add H1", icon: PlusCircle },
-  { href: "/h1-register", label: "Register", icon: BookOpenCheck },
-  { href: "/xstock", label: "X Stock", icon: Scale },
-  { href: "/print", label: "Print", icon: Printer },
+  { href: "/", key: "mNavHome", icon: Home },
+  { href: "/entry", key: "mNavAddH1", icon: PlusCircle },
+  { href: "/h1-register", key: "mNavRegister", icon: BookOpenCheck },
+  { href: "/xstock", key: "mNavXStock", icon: Scale },
+  { href: "/print", key: "mNavPrint", icon: Printer },
 ];
 
 export default function MobileNav() {
   const pathname = usePathname();
+  const { t } = useLanguage();
 
   return (
     <nav
@@ -31,7 +33,7 @@ export default function MobileNav() {
             }`}
           >
             <item.icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
-            <span className="truncate">{item.label}</span>
+            <span className="truncate">{t(item.key)}</span>
           </Link>
         );
       })}

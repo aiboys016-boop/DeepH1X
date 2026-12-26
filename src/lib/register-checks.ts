@@ -95,6 +95,70 @@ export function patientSuggestions(rows: H1Row[], query: string, limit = 6): Pat
     }));
 }
 
+export interface DoctorSuggestion {
+  prescriber_name: string;
+  prescriber_reg_no: string;
+  prescriber_address: string;
+  count: number;
+}
+
+/**
+ * Repeat-doctor autofill. Matches doctor name or registration number
+ * (case/space-insensitive), returns the most recent clinic details per doctor,
+ * most frequent first.
+ */
+export function doctorSuggestions(rows: H1Row[], query: string, limit = 6): DoctorSuggestion[] {
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return [];
+  const byKey = new Map<string, DoctorSuggestion & { latest: string }>();
+  for (const r of rows) {
+    const name = r.prescriber_name.trim();
+    const reg = (r.prescriber_reg_no ?? "").trim();
+    if (!name) continue;
+    const normName = name.toLowerCase().replace(/\s+/g, " ");
+    const normReg = reg.toLowerCase().replace(/\s+/g, " ");
+    if (!normName.includes(q) && !normReg.includes(q)) continue;
+    const key = `${normName}|${normReg}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      byKey.set(key, {
+        prescriber_name: name,
+        prescriber_reg_no: reg,
+        prescriber_address: r.prescriber_address,
+        count: 1,
+        latest: r.supply_date,
+      });
+    }
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.count - a.count || (a.latest < b.latest ? 1 : -1))
+    .slice(0, limit)
+    .map(({ prescriber_name, prescriber_reg_no, prescriber_address, count }) => ({
+      prescriber_name,
+      prescriber_reg_no,
+      prescriber_address,
+      count,
+    }));
+}
+
+/**
+ * Most recently used manufacturer for a given medicine name/prefix.
+ * Returns null when no past entry has a non-empty manufacturer.
+ */
+export function lastManufacturerForDrug(rows: H1Row[], drugQuery: string): string | null {
+  const q = drugQuery.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return null;
+  for (const r of rows) {
+    const mfr = (r.manufacturer ?? "").trim();
+    if (!mfr) continue;
+    const brand = r.brand_name.trim().toLowerCase().replace(/\s+/g, " ");
+    if (brand === q || brand.includes(q)) return mfr;
+  }
+  return null;
+}
+
 /** "HH:MM" in local time from an ISO timestamp; "—" when missing/invalid. */
 export function formatEntryTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -104,10 +168,10 @@ export function formatEntryTime(iso: string | null | undefined): string {
 }
 
 /**
- * Owner policy: prescriber registration number is mandatory on every H1 entry.
+ * Owner policy: doctor registration number is mandatory on every H1 entry.
  * (Store policy, not a text quoted from the Rules — the official text does not
  * list a registration number.)
  */
 export function prescriberRegError(value: string | null | undefined): string | null {
-  return (value ?? "").trim() ? null : "Doctor reg. no. mandatory hai";
+  return (value ?? "").trim() ? null : "Doctor reg. no. is required";
 }

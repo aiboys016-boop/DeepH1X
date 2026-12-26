@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BookOpenCheck,
   Building2,
-  Clock,
   PlusCircle,
   Printer,
   Scale,
@@ -18,14 +17,12 @@ import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
 import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
 import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
-import { retentionUntil, daysLeft } from "@/lib/compliance";
 import { localIsoDate } from "@/lib/local-date";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 
 export default function DashboardPage() {
   const { currentPharmacy, role, loading: authLoading, refresh: refreshAuth } = useAuth();
@@ -90,7 +87,9 @@ export default function DashboardPage() {
   const monthCount = registers.h1Entries.filter((e) => e.supply_date.startsWith(monthPrefix)).length;
   const gaps = registers.serialGaps(year);
   const expiring = registers.retentionExpiring(30);
-  const xDrugs = Array.from(new Set(registers.xEntries.map((e) => e.drug_name))).slice(0, 4);
+  const allXDrugs = Array.from(new Set(registers.xEntries.map((e) => e.drug_name)));
+  const xDrugs = allXDrugs.slice(0, 4);
+  const recentH1 = registers.h1Entries.slice(0, 4);
 
   if (authLoading || registers.loading) {
     return (
@@ -105,12 +104,9 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
-      {/* Calm greeting */}
+      {/* Calm greeting (status badge lives once in the top header) */}
       <div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("dashTitle")}</h1>
-          <ConnectionStatusBadge />
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("dashTitle")}</h1>
         <p className="mt-1 text-sm text-muted-foreground md:text-base">
           {currentPharmacy?.name ?? "My Pharmacy"}
           {currentPharmacy?.license_number ? ` · ${currentPharmacy.license_number}` : ""}
@@ -165,14 +161,27 @@ export default function DashboardPage() {
       )}
 
       {/* 2 unmistakable primary actions */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Button asChild size="lg" className="h-16 justify-between px-5 text-base font-semibold shadow-sm">
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <Button
+          asChild
+          size="lg"
+          className="h-[76px] justify-between rounded-2xl bg-gradient-to-br from-[#0F766E] to-[#0B5A55] px-5 text-base font-semibold text-white shadow-md shadow-teal-900/15 transition-all hover:-translate-y-0.5 hover:shadow-lg"
+        >
           <Link href="/entry">
-            <span className="flex items-center gap-3">
-              <PlusCircle className="h-6 w-6" />
-              {lang === "hi" ? "नई H1 बिक्री जोड़ें" : "Add H1 Sale"}
+            <span className="flex items-center gap-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                <PlusCircle className="h-5 w-5" />
+              </span>
+              <span className="text-left">
+                <span className="block leading-tight">
+                  {lang === "hi" ? "नई H1 बिक्री जोड़ें" : "Add H1 Sale"}
+                </span>
+                <span className="block text-[11px] font-normal text-teal-100/85">
+                  {lang === "hi" ? "3 आसान स्टेप्स · तुरंत सीरियल" : "3 quick steps · instant serial"}
+                </span>
+              </span>
             </span>
-            <ArrowRight className="h-5 w-5 opacity-80" />
+            <ArrowRight className="h-5 w-5 opacity-85" />
           </Link>
         </Button>
 
@@ -180,12 +189,21 @@ export default function DashboardPage() {
           asChild
           variant="outline"
           size="lg"
-          className="h-16 justify-between px-5 text-base font-semibold shadow-sm"
+          className="h-[76px] justify-between rounded-2xl border-slate-200/90 bg-white px-5 text-base font-semibold shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50/40 hover:shadow-md"
         >
           <Link href="/print">
-            <span className="flex items-center gap-3">
-              <Printer className="h-6 w-6 text-primary" />
-              {lang === "hi" ? "रजिस्टर प्रिंट / PDF" : "Print / Save PDF"}
+            <span className="flex items-center gap-3.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                <Printer className="h-5 w-5" />
+              </span>
+              <span className="text-left">
+                <span className="block leading-tight text-slate-900">
+                  {lang === "hi" ? "रजिस्टर प्रिंट / PDF" : "Print / Save PDF"}
+                </span>
+                <span className="block text-[11px] font-normal text-muted-foreground">
+                  {lang === "hi" ? "A4 लैंडस्केप H1 और X" : "A4 landscape H1 & X"}
+                </span>
+              </span>
             </span>
             <ArrowRight className="h-5 w-5 text-muted-foreground" />
           </Link>
@@ -196,15 +214,16 @@ export default function DashboardPage() {
       {(gaps.length > 0 || expiring.length > 0) && (
         <Link
           href="/owner"
-          className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition-colors hover:bg-amber-100/70"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition-colors hover:bg-amber-100/70"
         >
-          <span className="flex items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-2.5">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
-            <span>
+            <span className="min-w-0 break-words">
               {gaps.length > 0 && (
                 <strong>
-                  {gaps.length}{" "}
-                  {lang === "hi" ? "सीरियल नंबर छूटा हुआ" : "missing serial number(s)"}
+                  {lang === "hi" ? "छूटा सीरियल: " : "Missing serial: "}
+                  {gaps.slice(0, 3).join(", ")}
+                  {gaps.length > 3 ? ` (+${gaps.length - 3})` : ""}
                 </strong>
               )}
               {gaps.length > 0 && expiring.length > 0 ? " · " : ""}
@@ -220,27 +239,27 @@ export default function DashboardPage() {
         </Link>
       )}
 
-      {/* Compact, quiet stats strip */}
-      <div className="grid grid-cols-3 divide-x rounded-xl border bg-card shadow-sm">
-        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-muted/40">
-          <p className="text-2xl font-extrabold tabular-nums">{todayCount}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{lang === "hi" ? "आज" : "Today"}</p>
+      {/* Compact, honest 3-stat strip */}
+      <div className="grid grid-cols-3 divide-x divide-slate-200/80 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-teal-50/40">
+          <p className="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">{todayCount}</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">{lang === "hi" ? "आज H1" : "H1 Today"}</p>
         </Link>
-        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-muted/40">
-          <p className="text-2xl font-extrabold tabular-nums">{monthCount}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {lang === "hi" ? "इस महीने" : "This month"}
+        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-teal-50/40">
+          <p className="text-3xl font-extrabold tracking-tight text-teal-700 tabular-nums">{monthCount}</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">
+            {lang === "hi" ? "इस महीने H1" : "H1 This month"}
           </p>
         </Link>
-        <Link href="/xstock" className="p-4 text-center transition-colors hover:bg-muted/40">
-          <p className="text-2xl font-extrabold tabular-nums">{registers.xEntries.length}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {lang === "hi" ? "X स्टॉक" : "X stock"}
+        <Link href="/xstock" className="p-4 text-center transition-colors hover:bg-rose-50/40">
+          <p className="text-3xl font-extrabold tracking-tight text-rose-700 tabular-nums">{allXDrugs.length}</p>
+          <p className="mt-1 text-xs font-medium text-muted-foreground">
+            {lang === "hi" ? "X दवाएँ" : "X Medicines"}
           </p>
         </Link>
       </div>
 
-      {/* Show clean secondary links if brand new; show live lists once data exists */}
+      {/* Show clean welcome card if brand new; show live activity once data exists */}
       {registers.h1Entries.length === 0 && registers.xEntries.length === 0 ? (
         <Card className="border-dashed bg-muted/20">
           <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
@@ -262,34 +281,37 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {registers.h1Entries.length > 0 && (
+          {recentH1.length > 0 && (
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Clock className="h-4 w-4 text-primary" /> {t("retentionTitle")}
+                  <BookOpenCheck className="h-4 w-4 text-primary" />
+                  {lang === "hi" ? "हाल की H1 बिक्री" : "Recent H1 Sales"}
                 </CardTitle>
-                <CardDescription>{t("retentionDesc")}</CardDescription>
+                <CardDescription>
+                  {lang === "hi"
+                    ? "आपकी सबसे ताज़ा सेव हुई एंट्री।"
+                    : "Your latest saved entries."}
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-2">
-                {registers.h1Entries.slice(0, 4).map((e) => {
-                  const until = retentionUntil(e.supply_date, 3);
-                  const left = daysLeft(until);
-                  const pct = Math.min(100, Math.max(4, 100 - (left / 1095) * 100));
-                  return (
-                    <div key={e.id} className="grid grid-cols-[120px_1fr_80px] items-center gap-2 py-1 text-xs">
-                      <span className="truncate font-mono">{e.serial_no}</span>
-                      <span className="h-2 overflow-hidden rounded-full bg-muted">
-                        <span
-                          className={`block h-full rounded-full ${left <= 30 ? "bg-red-600" : left <= 365 ? "bg-amber-500" : "bg-green-600"}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </span>
-                      <span className="text-right text-muted-foreground">
-                        {left <= 0 ? "✓" : `${left} ${t("daysLeft")}`}
-                      </span>
+              <CardContent className="space-y-2.5">
+                {recentH1.map((e) => (
+                  <div key={e.id} className="flex items-start justify-between gap-3 border-b border-dashed pb-2.5 last:border-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{e.brand_name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {e.patient_name} · {e.qty_supplied} {e.unit}
+                      </p>
                     </div>
-                  );
-                })}
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono text-[11px] font-semibold text-foreground">{e.serial_no}</p>
+                      <p className="text-[11px] text-muted-foreground">{e.supply_date}</p>
+                    </div>
+                  </div>
+                ))}
+                <Button asChild variant="outline" size="sm" className="mt-1">
+                  <Link href="/h1-register">{t("dashViewRegister")} →</Link>
+                </Button>
               </CardContent>
             </Card>
           )}
@@ -298,20 +320,25 @@ export default function DashboardPage() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Scale className="h-4 w-4 text-primary" /> {t("xClosingTitle")}
+                  <Scale className="h-4 w-4 text-primary" />
+                  {lang === "hi" ? "शेड्यूल X बचा स्टॉक" : "Schedule X Stock Left"}
                 </CardTitle>
-                <CardDescription>{t("xClosingDesc")}</CardDescription>
+                <CardDescription>
+                  {lang === "hi"
+                    ? "आपकी अलमारी में अभी उपलब्ध मात्रा।"
+                    : "Current units left in your locked cupboard."}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5">
                 {xDrugs.map((d) => {
                   const { closing } = registers.balanceFor(d);
                   return (
-                    <div key={d} className="flex items-center justify-between border-b border-dashed pb-2 text-sm last:border-0">
-                      <span className="flex items-center gap-2">
-                        <span className="font-medium">{d}</span>
-                        <Badge variant="destructive" className="bg-rose-50 text-rose-700">X</Badge>
+                    <div key={d} className="flex items-center justify-between gap-2 border-b border-dashed pb-2 text-sm last:border-0">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium">{d}</span>
+                        <Badge variant="destructive" className="shrink-0 bg-rose-50 text-rose-700">X</Badge>
                       </span>
-                      <span className={`font-bold tabular-nums ${closing <= 2 ? "text-destructive" : ""}`}>
+                      <span className={`shrink-0 font-bold tabular-nums ${closing <= 2 ? "text-destructive" : ""}`}>
                         {closing}
                       </span>
                     </div>

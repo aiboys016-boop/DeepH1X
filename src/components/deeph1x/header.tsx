@@ -20,6 +20,7 @@ const LABELS: Record<string, string> = {
   entry: "navNewEntry",
   "h1-register": "navRegister",
   xstock: "navXStock",
+  registers: "navCustomReg",
   print: "navPrint",
   owner: "navOwner",
   guide: "navGuide",
@@ -32,7 +33,7 @@ export default function Header() {
   const paths = pathname.split("/").filter(Boolean);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-4 print:hidden">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-slate-200/80 bg-white/90 px-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-md supports-[backdrop-filter]:bg-white/80 md:px-5 print:hidden">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mr-1 h-4" />
       <Breadcrumb className="min-w-0">
