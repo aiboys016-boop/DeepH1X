@@ -98,9 +98,9 @@ t("entry time is dash when missing or invalid", () => {
   assert.equal(rc.formatEntryTime(null), "—");
   assert.equal(rc.formatEntryTime("not a date"), "—");
 });
-t("prescriber reg no is required (blank and spaces rejected)", () => {
-  assert.ok(rc.prescriberRegError("") !== null);
-  assert.ok(rc.prescriberRegError("   ") !== null);
+t("prescriber reg no is optional (blank and spaces allowed)", () => {
+  assert.equal(rc.prescriberRegError(""), null);
+  assert.equal(rc.prescriberRegError("   "), null);
   assert.equal(rc.prescriberRegError(" UPMC-1 "), null);
 });
 t("doctorSuggestions: matches name or reg no, dedupes, sorts by frequency", () => {

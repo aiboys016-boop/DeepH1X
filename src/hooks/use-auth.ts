@@ -227,6 +227,14 @@ export default function useAuth() {
 
   const logout = useCallback(async () => {
     await getSupabaseBrowserClient().auth.signOut();
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem("deeph1x-auth");
+        window.localStorage.removeItem("deeph1x-sync-rejections");
+      } catch {
+        /* ignore storage errors */
+      }
+    }
     router.replace("/login");
   }, [router]);
 

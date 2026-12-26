@@ -37,10 +37,34 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
         setAuthState("signed_out");
         if (pathname !== "/") router.replace("/login");
       });
+
+    const {
+      data: { subscription },
+    } = supabaseConnector.client.auth.onAuthStateChange((_event, session) => {
+      if (cancelled) return;
+      if (session) {
+        setAuthState("signed_in");
+      } else {
+        setAuthState("signed_out");
+        if (pathname !== "/") router.replace("/login");
+      }
+    });
+
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
   }, [supabaseConnector, router, pathname]);
+
+  // Prevent sidebar/dashboard flicker while checking session or redirecting to /login.
+  if (authState === "checking" || (authState === "signed_out" && pathname !== "/")) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <div className="h-9 w-9 animate-spin rounded-full border-3 border-primary border-t-transparent" />
+        <p className="text-sm font-medium tracking-tight text-foreground">DeepH1X</p>
+      </div>
+    );
+  }
 
   // Show public landing page on "/" when not logged in.
   if (pathname === "/" && authState === "signed_out") {

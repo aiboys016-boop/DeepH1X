@@ -103,7 +103,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+    <main className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
       {/* Calm greeting (status badge lives once in the top header) */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("dashTitle")}</h1>
@@ -143,7 +143,12 @@ export default function DashboardPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="qs-lic">{lang === "hi" ? "ड्रग लाइसेंस नं." : "Drug Licence No."}</Label>
+                <Label htmlFor="qs-lic">
+                  {lang === "hi" ? "ड्रग लाइसेंस नं." : "Drug Licence No."}{" "}
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    ({lang === "hi" ? "वैकल्पिक" : "Optional"})
+                  </span>
+                </Label>
                 <Input
                   id="qs-lic"
                   value={licenceNo}

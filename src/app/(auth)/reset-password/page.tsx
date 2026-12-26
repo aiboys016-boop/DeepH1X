@@ -25,15 +25,20 @@ export default function ResetPasswordPage() {
 
     client.auth.getSession().then(({ data: { session } }) => {
       if (!active) return;
-      if (session) setHasSession(true);
+      // Check URL hash/query for an explicit Supabase recovery flow
+      const isRecoveryUrl =
+        typeof window !== "undefined" &&
+        (window.location.hash.includes("type=recovery") ||
+          new URLSearchParams(window.location.search).get("type") === "recovery");
+      if (session && isRecoveryUrl) setHasSession(true);
       setReady(true);
     });
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((event, session) => {
+    } = client.auth.onAuthStateChange((event) => {
       if (!active) return;
-      if (event === "PASSWORD_RECOVERY" || session) {
+      if (event === "PASSWORD_RECOVERY") {
         setHasSession(true);
         setReady(true);
       }
@@ -67,6 +72,8 @@ export default function ResetPasswordPage() {
       setError(updateErr.message);
       return;
     }
+    // Revoke any other active sessions after a password change
+    await client.auth.signOut({ scope: "others" }).catch(() => {});
     router.replace("/");
   };
 

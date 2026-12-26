@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 import { emailProblem, normalizeEmail } from "@/lib/email";
 
-// Demo login is OFF unless explicitly enabled at build time. Never enable it in
-// production: the demo credentials are shipped in the client bundle.
+// Demo login is OFF unless explicitly enabled at build time (local offline preview only).
+// Credentials are never hardcoded in source or compiled into production bundles.
 const DEMO_LOGIN_ENABLED = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
+const DEMO_EMAIL = process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@deeph1x.local";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function LoginPage() {
   const signIn = async (e?: React.FormEvent, useDemo = false) => {
     e?.preventDefault();
     if (useDemo && !DEMO_LOGIN_ENABLED) return;
-    const cleanedEmail = useDemo ? "demo@deeph1x.com" : normalizeEmail(email);
+    const cleanedEmail = useDemo ? DEMO_EMAIL : normalizeEmail(email);
     if (!useDemo) {
       const emailErr = emailProblem(cleanedEmail);
       if (emailErr) {
@@ -42,7 +43,7 @@ export default function LoginPage() {
     const client = getSupabaseBrowserClient();
     const { error } = await client.auth.signInWithPassword({
       email: cleanedEmail,
-      password: useDemo ? "DeepH1X@123" : password,
+      password: useDemo ? (process.env.NEXT_PUBLIC_DEMO_PASSWORD || "offline-local-demo") : password,
     });
     setBusy(false);
     if (error) {

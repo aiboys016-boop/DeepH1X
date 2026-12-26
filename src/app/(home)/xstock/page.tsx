@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters, type NewXEntry } from "@/hooks/useRegisters";
+import UnitSelect from "@/components/deeph1x/unit-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,7 @@ export default function XStockPage() {
   const isReadOnly = !authLoading && !canWrite;
   const { t } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id, role);
+  const [xUnit, setXUnit] = useState("Tabs / Capsules");
   const [selectedDrug, setSelectedDrug] = useState<string>("");
   const [type, setType] = useState<"received" | "supplied">("received");
   const [supplyType, setSupplyType] = useState<"retail" | "written_order">("retail");
@@ -332,7 +334,7 @@ export default function XStockPage() {
               1. Medicine &amp; Date
               <span className="text-[11px] font-normal text-muted-foreground">Rule 65(21) (i), (iii)</span>
             </p>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <Label htmlFor="xDate">{t("xDate")} <span className="text-destructive">*</span></Label>
                 <Input id="xDate" type="date" className="mt-1.5" value={form.txn_date} onChange={set("txn_date")} />
@@ -367,6 +369,17 @@ export default function XStockPage() {
                 <Label htmlFor="xMfr">{t("lblManufacturer")} <span className="text-destructive">*</span></Label>
                 <Input id="xMfr" className="mt-1.5" placeholder="e.g. Sun Pharma" value={form.manufacturer} onChange={set("manufacturer")} />
               </div>
+              <div>
+                <Label htmlFor="xUnit">Unit (Custom)</Label>
+                <div className="mt-1.5">
+                  <UnitSelect
+                    id="xUnit"
+                    pharmacyId={currentPharmacy?.id}
+                    value={xUnit}
+                    onChange={setXUnit}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -382,15 +395,24 @@ export default function XStockPage() {
                   <Input id="xQtyRec" type="number" min={1} className="mt-1.5" value={form.qty_received} onChange={set("qty_received")} />
                 </div>
                 <div>
-                  <Label htmlFor="xSup">{t("xSupplierName")} <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSup">
+                    {t("xSupplierName")}{" "}
+                    <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                  </Label>
                   <Input id="xSup" className="mt-1.5" value={form.supplier_name} onChange={set("supplier_name")} />
                 </div>
                 <div>
-                  <Label htmlFor="xSupLic">{t("xSupplierLic")} <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSupLic">
+                    {t("xSupplierLic")}{" "}
+                    <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                  </Label>
                   <Input id="xSupLic" className="mt-1.5" value={form.supplier_licence_no} onChange={set("supplier_licence_no")} />
                 </div>
                 <div className="sm:col-span-2">
-                  <Label htmlFor="xSupAddr">{t("xSupplierAddr")} <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="xSupAddr">
+                    {t("xSupplierAddr")}{" "}
+                    <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                  </Label>
                   <Input id="xSupAddr" className="mt-1.5" value={form.supplier_address} onChange={set("supplier_address")} />
                 </div>
               </div>

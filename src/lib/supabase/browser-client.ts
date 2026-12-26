@@ -18,12 +18,14 @@ let browserClient: SupabaseClient | null = null;
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  return /^https?:\/\//.test(url) && anonKey.length > 0;
+  const validProto = /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(url);
+  return validProto && anonKey.length > 0;
 }
 
 export function hasPowerSyncServer(): boolean {
   const syncUrl = process.env.NEXT_PUBLIC_POWERSYNC_URL ?? "";
-  return /^https?:\/\//.test(syncUrl) && !syncUrl.includes("YOUR_");
+  const validProto = /^https:\/\//.test(syncUrl) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(syncUrl);
+  return validProto && !syncUrl.includes("YOUR_");
 }
 
 export function isDirectSupabaseMode(): boolean {
@@ -36,7 +38,12 @@ function readLocalSession(): Session | null {
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
-    return parsed?.user?.id ? parsed : null;
+    if (!parsed?.user?.id) return null;
+    if (parsed.expires_at && parsed.expires_at < Math.floor(Date.now() / 1000)) {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -62,7 +69,9 @@ function createOfflineStubClient(): SupabaseClient {
       error: null,
     }),
     signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
-      if (DEMO_LOGIN_ENABLED && email === "demo@deeph1x.com" && password === "DeepH1X@123") {
+      const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL || "demo@deeph1x.local";
+      const demoPass = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "offline-local-demo";
+      if (DEMO_LOGIN_ENABLED && email === demoEmail && password === demoPass) {
         const nowSec = Math.floor(Date.now() / 1000);
         const session = {
           access_token: "local-offline-demo-token",
@@ -74,7 +83,7 @@ function createOfflineStubClient(): SupabaseClient {
             id: DEMO_USER_ID,
             aud: "authenticated",
             role: "authenticated",
-            email: "demo@deeph1x.com",
+            email: demoEmail,
             user_metadata: { full_name: "Rajesh Gupta" },
             app_metadata: { provider: "local-offline" },
             created_at: new Date().toISOString(),

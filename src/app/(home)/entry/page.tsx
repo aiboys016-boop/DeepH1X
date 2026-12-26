@@ -1,12 +1,13 @@
 "use client";
 
 import { localIsoDate } from "@/lib/local-date";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useRegisters, type NewH1Entry } from "@/hooks/useRegisters";
+import { buildMedicineBooks, useH1Stock } from "@/hooks/useH1Stock";
 import { useLanguage } from "@/lib/i18n";
 import { detectSchedule, retentionUntil } from "@/lib/compliance";
 import { doctorSuggestions, lastManufacturerForDrug, patientSuggestions, prescriberRegError } from "@/lib/register-checks";
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import UnitSelect from "@/components/deeph1x/unit-select";
 
 interface FormState {
   brand_name: string;
@@ -51,7 +53,7 @@ const initialForm: FormState = {
 
 const REQUIRED: Array<keyof FormState> = [
   "brand_name", "qty_supplied", "supply_date",
-  "prescriber_name", "prescriber_address", "prescriber_reg_no",
+  "prescriber_name", "prescriber_address",
   "patient_name", "patient_address",
   "manufacturer", "batch_no", "expiry_month",
 ];
@@ -63,6 +65,7 @@ export default function EntryPage() {
   const isReadOnly = !authLoading && !canWrite;
   const { t } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id, role);
+  const h1Stock = useH1Stock(currentPharmacy?.id);
   const [form, setForm] = useState<FormState>(initialForm);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -70,7 +73,39 @@ export default function EntryPage() {
   const [saving, setSaving] = useState(false);
   const [stamped, setStamped] = useState(true);
 
+  // Prefill medicine details when launched from a specific H1 Medicine Book page.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const drug = params.get("drug") ?? "";
+    const batch = params.get("batch") ?? "";
+    const mfr = params.get("mfr") ?? "";
+    const unit = params.get("unit") ?? "";
+    if (!drug && !batch && !mfr && !unit) return;
+    setForm((prev) => ({
+      ...prev,
+      brand_name: prev.brand_name || drug,
+      batch_no: prev.batch_no || batch,
+      manufacturer: prev.manufacturer || mfr,
+      unit: unit || prev.unit,
+    }));
+  }, []);
+
   const detected = useMemo(() => detectSchedule(form.brand_name), [form.brand_name]);
+  const matchedStockSummary = useMemo(() => {
+    const key = form.brand_name.trim().toLowerCase();
+    if (!key) return null;
+    const book = buildMedicineBooks(registers.h1Entries, h1Stock.purchases, h1Stock.items).find(
+      (b) => b.drug_key === key
+    );
+    if (!book || !book.has_stock_record) return null;
+    return {
+      opening_qty: book.total_added,
+      sold_qty: book.total_sold,
+      remaining_qty: book.final_stock,
+      unit: book.unit,
+    };
+  }, [h1Stock.items, h1Stock.purchases, form.brand_name, registers.h1Entries]);
   const year = new Date(form.supply_date + "T00:00:00").getFullYear();
   const nextSerial = registers.nextSerial(year);
   const doctorHits = useMemo(() => {
@@ -97,6 +132,31 @@ export default function EntryPage() {
       .slice(0, 6);
   }, [form.brand_name, registers.drugs]);
 
+  const mfrOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const e of registers.h1Entries) {
+      const m = (e.manufacturer ?? "").trim();
+      if (m) seen.add(m);
+    }
+    return Array.from(seen).slice(0, 20);
+  }, [registers.h1Entries]);
+
+  const batchOptions = useMemo(() => {
+    const target = form.brand_name.trim().toLowerCase();
+    const seen = new Set<string>();
+    for (const e of registers.h1Entries) {
+      const b = (e.batch_no ?? "").trim();
+      if (!b) continue;
+      if (!target || e.brand_name.trim().toLowerCase().includes(target)) seen.add(b);
+    }
+    for (const p of h1Stock.purchases) {
+      const b = (p.batch_no ?? "").trim();
+      if (!b) continue;
+      if (!target || p.drug_name.trim().toLowerCase().includes(target)) seen.add(b);
+    }
+    return Array.from(seen).slice(0, 20);
+  }, [registers.h1Entries, h1Stock.purchases, form.brand_name]);
+
   const set = (key: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
     setErrors((er) => ({ ...er, [key]: undefined }));
@@ -110,7 +170,7 @@ export default function EntryPage() {
 
   const STEP_FIELDS: Record<1 | 2, Array<keyof FormState>> = {
     1: ["brand_name", "qty_supplied", "supply_date", "manufacturer", "batch_no", "expiry_month"],
-    2: ["prescriber_name", "prescriber_address", "prescriber_reg_no", "patient_name", "patient_address"],
+    2: ["prescriber_name", "prescriber_address", "patient_name", "patient_address"],
   };
 
   const validateFields = (keys: Array<keyof FormState>) => {
@@ -123,8 +183,14 @@ export default function EntryPage() {
       const regError = prescriberRegError(form.prescriber_reg_no);
       if (regError) next.prescriber_reg_no = regError;
     }
-    if (keys.includes("qty_supplied") && form.qty_supplied && Number(form.qty_supplied) <= 0) {
-      next.qty_supplied = "Quantity must be greater than 0";
+    if (keys.includes("expiry_month") && form.expiry_month && !/^\d{4}-\d{2}$/.test(form.expiry_month)) {
+      next.expiry_month = "Select both month and year";
+    }
+    if (keys.includes("qty_supplied") && form.qty_supplied) {
+      const qNum = Number(form.qty_supplied);
+      if (!Number.isFinite(qNum) || qNum <= 0 || !Number.isInteger(qNum)) {
+        next.qty_supplied = "Enter a whole number greater than 0";
+      }
     }
     if (keys.includes("brand_name") && detected?.schedule === "X") {
       next.brand_name = "This is a Schedule X drug — record it in Schedule X Stock (Rule 65(21)).";
@@ -240,7 +306,7 @@ export default function EntryPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-3xl p-4 md:p-6">
+    <main className="mx-auto w-full max-w-4xl p-4 md:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("entryTitle")}</h1>
@@ -376,13 +442,14 @@ export default function EntryPage() {
                 </div>
                 <div>
                   <Label htmlFor="unit">{t("lblUnit")}</Label>
-                  <select id="unit" className="mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.unit} onChange={set("unit")}>
-                    <option>Tabs / Capsules</option>
-                    <option>Strips</option>
-                    <option>Bottles</option>
-                    <option>Vials</option>
-                    <option>ml</option>
-                  </select>
+                  <div className="mt-1.5">
+                    <UnitSelect
+                      id="unit"
+                      pharmacyId={currentPharmacy?.id}
+                      value={form.unit}
+                      onChange={(next) => setForm((f) => ({ ...f, unit: next }))}
+                    />
+                  </div>
                 </div>
                 <div>
                   <Label htmlFor="date">{t("lblDate")} <span className="text-destructive">*</span></Label>
@@ -407,19 +474,100 @@ export default function EntryPage() {
             <CardContent className="grid gap-4 sm:grid-cols-3">
               <div>
                 <Label htmlFor="mfr">{t("lblManufacturer")} <span className="text-destructive">*</span></Label>
-                <Input id="mfr" className={`mt-1.5 ${errors.manufacturer ? "border-destructive" : ""}`} placeholder="e.g. Cipla, Sun Pharma" value={form.manufacturer} onChange={set("manufacturer")} />
+                <Input id="mfr" list="entry-mfr-list" className={`mt-1.5 ${errors.manufacturer ? "border-destructive" : ""}`} placeholder="e.g. Cipla, Sun Pharma" value={form.manufacturer} onChange={set("manufacturer")} />
+                <datalist id="entry-mfr-list">
+                  {mfrOptions.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
                 {fieldError("manufacturer")}
               </div>
               <div>
                 <Label htmlFor="batch">{t("lblBatch")} <span className="text-destructive">*</span></Label>
-                <Input id="batch" className={`mt-1.5 font-mono ${errors.batch_no ? "border-destructive" : ""}`} placeholder="e.g. CP26-08" value={form.batch_no} onChange={set("batch_no")} />
+                <Input id="batch" list="entry-batch-list" className={`mt-1.5 font-mono ${errors.batch_no ? "border-destructive" : ""}`} placeholder="e.g. CP26-08" value={form.batch_no} onChange={set("batch_no")} />
+                <datalist id="entry-batch-list">
+                  {batchOptions.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
                 {fieldError("batch_no")}
               </div>
               <div>
-                <Label htmlFor="expiry">{t("lblExpiry")} <span className="text-destructive">*</span></Label>
-                <Input id="expiry" type="month" className={`mt-1.5 ${errors.expiry_month ? "border-destructive" : ""}`} value={form.expiry_month} onChange={set("expiry_month")} />
+                <Label htmlFor="expiry-mm">{t("lblExpiry")} <span className="text-destructive">*</span></Label>
+                {(() => {
+                  const [expY = "", expM = ""] = (form.expiry_month || "").split("-");
+                  const baseYear = new Date().getFullYear();
+                  const years = Array.from({ length: 11 }, (_, i) => String(baseYear + i));
+                  const months = [
+                    { v: "01", l: "01 · Jan" }, { v: "02", l: "02 · Feb" }, { v: "03", l: "03 · Mar" },
+                    { v: "04", l: "04 · Apr" }, { v: "05", l: "05 · May" }, { v: "06", l: "06 · Jun" },
+                    { v: "07", l: "07 · Jul" }, { v: "08", l: "08 · Aug" }, { v: "09", l: "09 · Sep" },
+                    { v: "10", l: "10 · Oct" }, { v: "11", l: "11 · Nov" }, { v: "12", l: "12 · Dec" },
+                  ];
+                  const updateExp = (nextY: string, nextM: string) => {
+                    setForm((f) => ({ ...f, expiry_month: nextY && nextM ? `${nextY}-${nextM}` : nextY ? `${nextY}-` : nextM ? `-${nextM}` : "" }));
+                    setErrors((er) => ({ ...er, expiry_month: undefined }));
+                  };
+                  return (
+                    <div className="mt-1.5 grid grid-cols-2 gap-2">
+                      <select
+                        id="expiry-mm"
+                        aria-label="Expiry month"
+                        className={`h-10 w-full rounded-md border bg-background px-2 text-sm ${errors.expiry_month ? "border-destructive" : ""}`}
+                        value={expM}
+                        onChange={(e) => updateExp(expY, e.target.value)}
+                      >
+                        <option value="">Month</option>
+                        {months.map((m) => (
+                          <option key={m.v} value={m.v}>{m.l}</option>
+                        ))}
+                      </select>
+                      <select
+                        id="expiry-yy"
+                        aria-label="Expiry year"
+                        className={`h-10 w-full rounded-md border bg-background px-2 text-sm ${errors.expiry_month ? "border-destructive" : ""}`}
+                        value={expY}
+                        onChange={(e) => updateExp(e.target.value, expM)}
+                      >
+                        <option value="">Year</option>
+                        {years.map((y) => (
+                          <option key={y} value={y}>{y}</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
                 {fieldError("expiry_month")}
               </div>
+              {matchedStockSummary && (
+                <div className="sm:col-span-3">
+                  {(() => {
+                    const saleQty = Number(form.qty_supplied) || 0;
+                    const afterSale = matchedStockSummary.remaining_qty - saleQty;
+                    const isLow = afterSale < 0;
+                    return (
+                      <div
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                          isLow
+                            ? "border-rose-300 bg-rose-50 text-rose-800"
+                            : "border-teal-200 bg-teal-50/70 text-teal-900"
+                        }`}
+                      >
+                        <span>
+                          Opening <strong>{matchedStockSummary.opening_qty}</strong> · Sold{" "}
+                          <strong>{matchedStockSummary.sold_qty}</strong> · Available{" "}
+                          <strong>{matchedStockSummary.remaining_qty} {matchedStockSummary.unit}</strong>
+                        </span>
+                        {saleQty > 0 && (
+                          <span className="font-bold">
+                            After this sale: {afterSale} {matchedStockSummary.unit}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -474,8 +622,11 @@ export default function EntryPage() {
                 )}
               </div>
               <div>
-                <Label htmlFor="regno">{t("lblPrescriberReg")} <span className="text-destructive">*</span></Label>
-                <Input id="regno" className={`mt-1.5 ${errors.prescriber_reg_no ? "border-destructive" : ""}`} placeholder="UPMC-45231" value={form.prescriber_reg_no} onChange={set("prescriber_reg_no")} />
+                <Label htmlFor="regno">
+                  {t("lblPrescriberReg")}{" "}
+                  <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                </Label>
+                <Input id="regno" className={`mt-1.5 ${errors.prescriber_reg_no ? "border-destructive" : ""}`} placeholder="UPMC-45231 (optional)" value={form.prescriber_reg_no} onChange={set("prescriber_reg_no")} />
                 {fieldError("prescriber_reg_no")}
               </div>
               <div>

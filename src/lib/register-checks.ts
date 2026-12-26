@@ -168,10 +168,11 @@ export function formatEntryTime(iso: string | null | undefined): string {
 }
 
 /**
- * Owner policy: doctor registration number is mandatory on every H1 entry.
- * (Store policy, not a text quoted from the Rules — the official text does not
- * list a registration number.)
+ * Doctor registration number is optional on H1 entries (Drugs & Cosmetics Rules
+ * do not list a registration number). Missing reg. nos. are still surfaced as an
+ * informational note on the Inspection Check screen.
  */
-export function prescriberRegError(value: string | null | undefined): string | null {
-  return (value ?? "").trim() ? null : "Doctor reg. no. is required";
+export function prescriberRegError(value?: string | null): string | null {
+  void value;
+  return null;
 }

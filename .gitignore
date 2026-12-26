@@ -13,6 +13,16 @@ dist/
 *.pem
 .netrc
 
+# Android build output, signing keys & bundled web assets
+*.apk
+*.aab
+*.jks
+*.keystore
+android/app/build/
+android/app/src/main/assets/public/
+android/.gradle/
+android/build/
+
 # OS / editor / tooling caches
 .DS_Store
 .vscode/

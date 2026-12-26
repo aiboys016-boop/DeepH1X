@@ -3,11 +3,16 @@
 import { useMemo, useState } from "react";
 import { localIsoDate, monthStartIsoDate } from "@/lib/local-date";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, LayoutGrid, PenLine, PlusCircle, Printer, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronDown, ChevronUp, LayoutGrid, Package, PenLine, PlusCircle, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
+import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
+import { computeH1Stock, useH1Stock } from "@/hooks/useH1Stock";
+import H1MedicineBook from "@/components/deeph1x/h1-medicine-book";
+import UnitSelect from "@/components/deeph1x/unit-select";
 import { formatEntryTime } from "@/lib/register-checks";
+import { csvCell } from "@/lib/csv";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +48,40 @@ export default function RegisterPage() {
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [mobileView, setMobileView] = useState<"cards" | "notebook">("cards");
+  const [viewMode, setViewMode] = useState<"book" | "legal">("book");
+  const h1Stock = useH1Stock(currentPharmacy?.id);
+  const [showStock, setShowStock] = useState(false);
+  const [stockDrug, setStockDrug] = useState("");
+  const [stockBatch, setStockBatch] = useState("");
+  const [stockQty, setStockQty] = useState("");
+  const [stockUnit, setStockUnit] = useState("Strips");
+  const stockSummary = useMemo(
+    () => computeH1Stock(h1Stock.items, registers.h1Entries),
+    [h1Stock.items, registers.h1Entries]
+  );
+
+  const handleSaveStock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockDrug.trim() && !stockBatch.trim()) {
+      toast.error("Enter a medicine name or batch number.");
+      return;
+    }
+    const qty = Number(stockQty);
+    if (!Number.isFinite(qty) || qty < 0) {
+      toast.error("Enter a valid opening stock quantity.");
+      return;
+    }
+    h1Stock.upsertStock({
+      drug_name: stockDrug,
+      batch_no: stockBatch,
+      opening_qty: qty,
+      unit: stockUnit,
+    });
+    toast.success("Opening stock saved — sales will auto-deduct.");
+    setStockDrug("");
+    setStockBatch("");
+    setStockQty("");
+  };
 
   const year = new Date().getFullYear();
   const currentMonthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
@@ -50,14 +89,13 @@ export default function RegisterPage() {
   const nextSerialNo = registers.nextSerial(year);
 
   function exportCSV() {
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const header = ["(a) Serial", "(b) Date", "(c) Prescriber", "(c) Prescriber Address", "(d) Patient", "(d) Patient Address", "(e) Drug", "(e) Qty", "(e) Unit", "(f) Manufacturer", "(f) Batch", "(f) Expiry", "(g) Pharmacist", "Bill No."];
     const rows = filtered.map((e) => [
       e.serial_no, e.supply_date, e.prescriber_name, e.prescriber_address,
       e.patient_name, e.patient_address, e.brand_name, e.qty_supplied, e.unit ?? "",
       e.manufacturer, e.batch_no, e.expiry_month, "", e.bill_no ?? "",
     ]);
-    const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+    const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -85,7 +123,7 @@ export default function RegisterPage() {
   );
 
   return (
-    <main className="p-4 md:p-6">
+    <main className="mx-auto w-full max-w-[1400px] p-4 md:p-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{t("regTitle")}</h1>
@@ -118,6 +156,181 @@ export default function RegisterPage() {
           </button>
         </div>
       )}
+
+      {/* 2-Mode Switch: Daily Per-Medicine Stock Book vs Legal Rule 65 Register */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex w-full overflow-hidden rounded-xl border border-slate-300 bg-white p-1 shadow-xs sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode("book")}
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:flex-none sm:px-4 sm:text-sm ${
+                viewMode === "book"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Stock Book
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("legal")}
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:flex-none sm:px-4 sm:text-sm ${
+                viewMode === "legal"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              Legal (Rule 65)
+            </button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {viewMode === "book"
+            ? "One page per medicine · Auto Old Qty → Final Stock"
+            : "Inspector format · Rule 65(3)(1) columns (a)–(g) & Sign."}
+        </p>
+      </div>
+
+      {viewMode === "book" ? (
+        <H1MedicineBook
+          pharmacyId={currentPharmacy?.id}
+          h1Entries={registers.h1Entries}
+          drugs={registers.drugs}
+          purchases={h1Stock.purchases}
+          legacyOpening={h1Stock.items}
+          onAddPurchase={h1Stock.addPurchase}
+          onRemovePurchase={h1Stock.removePurchase}
+        />
+      ) : (
+        <>
+          {/* Optional H1 Batch Stock Helper (does NOT alter legal Rule 65(3)(1) columns) */}
+      <Card className="mb-5 overflow-hidden border-teal-200/80 bg-white py-0 shadow-xs print:hidden">
+        <button
+          type="button"
+          onClick={() => setShowStock((v) => !v)}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-teal-50/40"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+              <Package className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                H1 Stock Tracker{" "}
+                <span className="text-[11px] font-normal text-muted-foreground">(Optional · Auto-deducts sales)</span>
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {stockSummary.length === 0
+                  ? "Set opening stock (e.g. 1000) to see remaining stock after each H1 sale."
+                  : `${stockSummary.length} batch(es) tracked · auto-updates from H1 entries`}
+              </p>
+            </div>
+          </div>
+          {showStock ? (
+            <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          )}
+        </button>
+
+        {showStock && (
+          <div className="space-y-4 border-t bg-slate-50/50 p-4">
+            <form onSubmit={handleSaveStock} className="grid gap-3 sm:grid-cols-[1.5fr_1fr_1fr_1fr_auto] sm:items-end">
+              <div>
+                <Label htmlFor="h1-stk-drug" className="text-xs">Medicine</Label>
+                <Input
+                  id="h1-stk-drug"
+                  className="mt-1 h-9 bg-background text-sm"
+                  placeholder="e.g. Cefixime"
+                  value={stockDrug}
+                  onChange={(e) => setStockDrug(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="h1-stk-batch" className="text-xs">Batch No.</Label>
+                <Input
+                  id="h1-stk-batch"
+                  className="mt-1 h-9 bg-background font-mono text-sm"
+                  placeholder="e.g. B-4821"
+                  value={stockBatch}
+                  onChange={(e) => setStockBatch(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="h1-stk-qty" className="text-xs">Opening Stock</Label>
+                <Input
+                  id="h1-stk-qty"
+                  type="number"
+                  min={0}
+                  className="mt-1 h-9 bg-background text-sm"
+                  placeholder="1000"
+                  value={stockQty}
+                  onChange={(e) => setStockQty(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="h1-stk-unit" className="text-xs">Unit</Label>
+                <div className="mt-1">
+                  <UnitSelect
+                    id="h1-stk-unit"
+                    pharmacyId={currentPharmacy?.id}
+                    value={stockUnit}
+                    onChange={setStockUnit}
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+              <Button type="submit" size="sm" className="h-9">
+                Save Stock
+              </Button>
+            </form>
+
+            {stockSummary.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {stockSummary.map((s) => {
+                  const low = s.remaining_qty <= 0;
+                  return (
+                    <div
+                      key={s.id}
+                      className={`flex items-start justify-between gap-2 rounded-lg border bg-white p-3 ${
+                        low ? "border-rose-300 bg-rose-50/40" : "border-slate-200"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {s.drug_name || "Any H1 medicine"}
+                          {s.batch_no ? (
+                            <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
+                              {s.batch_no}
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Opening <strong className="text-foreground">{s.opening_qty}</strong> · Sold{" "}
+                          <strong className="text-foreground">{s.sold_qty}</strong>
+                        </p>
+                        <p className={`mt-0.5 text-sm font-bold ${low ? "text-rose-700" : "text-teal-700"}`}>
+                          Stock Left: {s.remaining_qty} {s.unit}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Remove stock tracker"
+                        onClick={() => h1Stock.removeStock(s.id)}
+                        className="rounded p-1 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Saved on this device for quick stock tracking. Legal printed Rule 65(3)(1) register columns stay unchanged.
+            </p>
+          </div>
+        )}
+      </Card>
 
       <Card className="gap-0 overflow-hidden border-slate-400/80 bg-[#FFFDF7] p-0 shadow-md">
         {/* Authentic physical Schedule H1 register book cover/page header */}
@@ -477,6 +690,8 @@ export default function RegisterPage() {
           </span>
         </div>
       </Card>
+        </>
+      )}
     </main>
   );
 }

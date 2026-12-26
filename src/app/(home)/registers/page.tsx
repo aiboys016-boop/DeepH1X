@@ -24,9 +24,11 @@ import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { localIsoDate } from "@/lib/local-date";
 import {
+  columnSum,
   exportCustomRegisterCsv,
   REGISTER_TEMPLATES,
   useCustomRegisters,
+  type CustomColumnType,
   type CustomRegister,
   type CustomRegisterEntry,
   type RegisterTemplate,
@@ -69,6 +71,9 @@ export default function CustomRegistersPage() {
   const [entryValues, setEntryValues] = useState<Record<string, string>>({});
   const [pdfViewOpen, setPdfViewOpen] = useState(false);
   const [pdfZoom, setPdfZoom] = useState(100);
+  const [showColManager, setShowColManager] = useState(false);
+  const [newColName, setNewColName] = useState("");
+  const [newColType, setNewColType] = useState<CustomColumnType>("text");
 
   const activeBook: CustomRegister | null = useMemo(
     () => store.registers.find((r) => r.id === activeId) ?? null,
@@ -114,8 +119,8 @@ export default function CustomRegistersPage() {
   const addCol = () => {
     const clean = colDraft.trim();
     if (!clean) return;
-    if (newCols.length >= 8) {
-      toast.error(lang === "hi" ? "अधिकतम 8 कॉलम रख सकते हैं।" : "Maximum 8 columns allowed.");
+    if (newCols.length >= 20) {
+      toast.error(lang === "hi" ? "अधिकतम 20 कॉलम रख सकते हैं।" : "Maximum 20 columns allowed.");
       return;
     }
     setNewCols((prev) => [...prev, clean]);
@@ -244,6 +249,14 @@ export default function CustomRegistersPage() {
               variant="outline"
               size="sm"
               className="bg-white"
+              onClick={() => setShowColManager((v) => !v)}
+            >
+              <PlusCircle className="mr-1.5 h-4 w-4" /> Columns ({activeBook.columns.length})
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="bg-white"
               onClick={() => {
                 setPdfZoom(window.innerWidth < 640 ? 36 : 100);
                 setPdfViewOpen(true);
@@ -270,6 +283,98 @@ export default function CustomRegistersPage() {
             </Button>
           </div>
         </div>
+
+        {/* Excel-like Column Manager (add / rename / change type / delete up to 20 columns) */}
+        {showColManager && (
+          <Card className="border-teal-300 bg-white p-4 shadow-sm print:hidden">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-bold text-slate-900">Excel Columns Manager (max 20)</p>
+                <p className="text-xs text-muted-foreground">
+                  Set any column to <strong>Number</strong> to get automatic <strong>TOTAL / SUM</strong> footer.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close column manager"
+                onClick={() => setShowColManager(false)}
+                className="rounded p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {activeBook.columns.map((c) => (
+                <div key={c.id} className="flex items-center gap-1.5 rounded-md border bg-slate-50/70 p-1.5">
+                  <Input
+                    className="h-7 flex-1 bg-white px-2 text-xs"
+                    value={c.label}
+                    onChange={(e) => store.updateColumn(activeBook.id, c.id, e.target.value, c.type ?? "text")}
+                  />
+                  <select
+                    aria-label={`${c.label} type`}
+                    className="h-7 rounded border bg-white px-1.5 text-[11px]"
+                    value={c.type ?? "text"}
+                    onChange={(e) =>
+                      store.updateColumn(activeBook.id, c.id, c.label, e.target.value as CustomColumnType)
+                    }
+                  >
+                    <option value="text">Text</option>
+                    <option value="number">Number</option>
+                    <option value="date">Date</option>
+                  </select>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${c.label}`}
+                    disabled={activeBook.columns.length <= 1}
+                    onClick={() => store.removeColumn(activeBook.id, c.id)}
+                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              <Input
+                className="h-8 w-full max-w-xs text-xs"
+                placeholder="New column name (e.g. Amount, Rate, Expiry)"
+                value={newColName}
+                onChange={(e) => setNewColName(e.target.value)}
+              />
+              <select
+                aria-label="New column type"
+                className="h-8 rounded-md border bg-background px-2 text-xs"
+                value={newColType}
+                onChange={(e) => setNewColType(e.target.value as CustomColumnType)}
+              >
+                <option value="text">Text</option>
+                <option value="number">Number (Auto Sum)</option>
+                <option value="date">Date</option>
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 text-xs"
+                disabled={activeBook.columns.length >= 20}
+                onClick={() => {
+                  const clean = newColName.trim();
+                  if (!clean) {
+                    toast.error("Enter a column name.");
+                    return;
+                  }
+                  store.addColumn(activeBook.id, clean, newColType);
+                  setNewColName("");
+                  toast.success(`Column "${clean}" added.`);
+                }}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> Add Column
+              </Button>
+            </div>
+          </Card>
+        )}
 
         {/* Collapsible Add / Edit Entry Form */}
         {(formOpen || activeBook.entries.length === 0) && (
@@ -317,9 +422,16 @@ export default function CustomRegistersPage() {
                   </div>
                   {activeBook.columns.map((col) => (
                     <div key={col.id}>
-                      <Label htmlFor={`col-${col.id}`} className="text-xs">{col.label}</Label>
+                      <Label htmlFor={`col-${col.id}`} className="text-xs">
+                        {col.label}
+                        {col.type === "number" && (
+                          <span className="ml-1 font-mono text-[10px] font-normal text-teal-700">#</span>
+                        )}
+                      </Label>
                       <Input
                         id={`col-${col.id}`}
+                        type={col.type === "number" ? "number" : col.type === "date" ? "date" : "text"}
+                        step={col.type === "number" ? "any" : undefined}
                         className="mt-1 h-9"
                         placeholder={col.label}
                         value={entryValues[col.id] ?? ""}
@@ -629,6 +741,21 @@ export default function CustomRegistersPage() {
                       </tr>
                     ))}
                   </tbody>
+                  {activeBook.columns.some((c) => c.type === "number") && filteredEntries.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-slate-700 bg-slate-100 font-bold text-slate-900">
+                        <td colSpan={2} className="border-r border-slate-300 px-2 py-2 text-right font-mono text-[11px]">
+                          TOTAL
+                        </td>
+                        {activeBook.columns.map((c) => (
+                          <td key={`tot-${c.id}`} className="border-r border-slate-300 px-3 py-2 font-mono text-[11px]">
+                            {c.type === "number" ? columnSum(activeBook, c.id) : ""}
+                          </td>
+                        ))}
+                        {!pdfViewOpen && <td className="print:hidden" />}
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
 

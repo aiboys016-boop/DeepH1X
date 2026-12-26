@@ -198,7 +198,10 @@ export default function SettingsPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="ph-lic">{t("setLic")}</Label>
+                <Label htmlFor="ph-lic">
+                  {t("setLic")}{" "}
+                  <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                </Label>
                 <Input
                   id="ph-lic"
                   value={form.license_number}
