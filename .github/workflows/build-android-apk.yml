@@ -123,6 +123,7 @@ jobs:
       - name: Generate Android project and build signed APK
         working-directory: android-build
         run: |
+          python3 -m json.tool twa-manifest.json > /dev/null
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
@@ -130,8 +131,8 @@ jobs:
             "androidSdkPath": "$ANDROID_HOME"
           }
           EOF
-          yes | bubblewrap update --skipVersionUpgrade --skipPwaValidation || bubblewrap update --skipVersionUpgrade
-          yes | bubblewrap build --skipPwaValidation
+          bubblewrap update --skipVersionUpgrade
+          bubblewrap build --skipPwaValidation
 
       - name: Upload DeepH1X APK artifact
         uses: actions/upload-artifact@v4
