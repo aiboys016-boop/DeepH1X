@@ -1,0 +1,144 @@
+name: Build DeepH1X Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PATH: /tmp/deeph1x-release.keystore
+      KEY_ALIAS: deeph1x
+
+    steps:
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "tools platform-tools build-tools;34.0.0 platforms;android-34"
+
+      - name: Install Google Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Prepare ephemeral signing credentials
+        env:
+          SECRET_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          STORE_PW="${SECRET_STORE_PW:-$(openssl rand -hex 16)}"
+          KEY_PW="${SECRET_KEY_PW:-$STORE_PW}"
+          echo "::add-mask::$STORE_PW"
+          echo "::add-mask::$KEY_PW"
+          echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$STORE_PW" >> "$GITHUB_ENV"
+          echo "BUBBLEWRAP_KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+
+      - name: Generate Android TWA config & signing keystore
+        run: |
+          mkdir -p android-build
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" \
+            -keypass "$BUBBLEWRAP_KEY_PASSWORD" \
+            -dname "CN=DeepH1X, OU=Engineering, O=DeepH1X, C=IN"
+
+          cat > android-build/twa-manifest.json <<EOF
+          {
+            "packageId": "app.vercel.deep_h1_x.twa",
+            "host": "deep-h1-x.vercel.app",
+            "name": "DeepH1X",
+            "launcherName": "DeepH1X",
+            "display": "standalone",
+            "themeColor": "#112726",
+            "themeColorDark": "#112726",
+            "navigationColor": "#112726",
+            "navigationColorDark": "#112726",
+            "navigationDividerColor": "#112726",
+            "navigationDividerColorDark": "#112726",
+            "backgroundColor": "#f3f7f6",
+            "enableNotifications": true,
+            "startUrl": "/",
+            "iconUrl": "https://deep-h1-x.vercel.app/icons/icon-512.png",
+            "maskableIconUrl": "https://deep-h1-x.vercel.app/icons/icon-maskable-512.png",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "$KEYSTORE_PATH",
+              "alias": "$KEY_ALIAS"
+            },
+            "appVersionName": "1.0.0",
+            "appVersionCode": 1,
+            "shortcuts": [
+              {
+                "name": "New H1 Entry",
+                "shortName": "H1 Entry",
+                "url": "https://deep-h1-x.vercel.app/entry",
+                "chosenIconUrl": "https://deep-h1-x.vercel.app/icons/icon-192.png"
+              },
+              {
+                "name": "Schedule X Stock",
+                "shortName": "X Stock",
+                "url": "https://deep-h1-x.vercel.app/xstock",
+                "chosenIconUrl": "https://deep-h1-x.vercel.app/icons/icon-192.png"
+              },
+              {
+                "name": "Print Register",
+                "shortName": "Print",
+                "url": "https://deep-h1-x.vercel.app/print",
+                "chosenIconUrl": "https://deep-h1-x.vercel.app/icons/icon-192.png"
+              }
+            ],
+            "generatorApp": "github-actions-bubblewrap",
+            "webManifestUrl": "https://deep-h1-x.vercel.app/manifest.webmanifest",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": {
+              "enabled": false
+            },
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "fullScopeUrl": "https://deep-h1-x.vercel.app/",
+            "minSdkVersion": 21,
+            "orientation": "default",
+            "fingerprints": [],
+            "additionalTrustedOrigins": [],
+            "retainedBundles": [],
+            "appVersion": "1.0.0"
+          }
+          EOF
+
+      - name: Generate Android project and build signed APK
+        working-directory: android-build
+        run: |
+          mkdir -p "$HOME/.bubblewrap"
+          cat > "$HOME/.bubblewrap/config.json" <<EOF
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$ANDROID_HOME"
+          }
+          EOF
+          yes | bubblewrap update --skipVersionUpgrade --skipPwaValidation || bubblewrap update --skipVersionUpgrade
+          yes | bubblewrap build --skipPwaValidation
+
+      - name: Upload DeepH1X APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeepH1X-Android-APK
+          path: |
+            android-build/app-release-signed.apk
+            android-build/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
