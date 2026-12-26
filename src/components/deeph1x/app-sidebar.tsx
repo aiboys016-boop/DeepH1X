@@ -33,11 +33,15 @@ import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { can } from "@/lib/roles";
 
-const REGISTER_NAV = [
+const DAILY_NAV = [
+  { key: "navDashboard", url: "/", icon: BarChart3, color: "text-violet-600" },
   { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-600" },
   { key: "navRegister", url: "/h1-register", icon: BookOpenCheck, color: "text-amber-600" },
-  { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-600" },
   { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-600" },
+];
+
+const MORE_NAV = [
+  { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-600" },
 ];
 
 const OWNER_NAV = { url: "/owner", label: "Owner check", icon: AlertTriangle, color: "text-red-600" };
@@ -91,7 +95,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>{t("navRegisterGroup")}</SidebarGroupLabel>
           <SidebarMenu>
-            {REGISTER_NAV.map((item) => (
+            {DAILY_NAV.map((item) => (
               <SidebarMenuItem key={item.url}>
                 <SidebarMenuButton
                   asChild
@@ -108,30 +112,44 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarGroup>
 
-        {can(role, "owner.view") && (
         <SidebarGroup>
-          <SidebarGroupLabel>Owner</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("navMoreGroup")}</SidebarGroupLabel>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={isActive(OWNER_NAV.url)} tooltip={t("navOwner")}>
-                <Link href={OWNER_NAV.url} onClick={closeMobile}>
-                  <OWNER_NAV.icon className={`h-4 w-4 ${OWNER_NAV.color}`} />
-                  <span>{t("navOwner")}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            {MORE_NAV.map((item) => (
+              <SidebarMenuItem key={item.url}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActive(item.url)}
+                  tooltip={t(item.key)}
+                >
+                  <Link href={item.url} onClick={closeMobile}>
+                    <item.icon className={`h-4 w-4 ${item.color}`} />
+                    <span>{t(item.key)}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+            {can(role, "owner.view") && (
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={isActive(OWNER_NAV.url)} tooltip={t("navOwner")}>
+                  <Link href={OWNER_NAV.url} onClick={closeMobile}>
+                    <OWNER_NAV.icon className={`h-4 w-4 ${OWNER_NAV.color}`} />
+                    <span>{t("navOwner")}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
-        )}
 
         <SidebarGroup>
           <SidebarGroupLabel>{t("navOverviewGroup")}</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={pathname === "/"} tooltip={t("navDashboard")}>
-                <Link href="/" onClick={closeMobile}>
-                  <BarChart3 className="h-4 w-4 text-violet-600" />
-                  <span>{t("navDashboard")}</span>
+              <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip={t("navSettings")}>
+                <Link href="/settings" onClick={closeMobile}>
+                  <Settings className="h-4 w-4 text-slate-600" />
+                  <span>{t("navSettings")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -140,14 +158,6 @@ export function AppSidebar() {
                 <Link href="/guide" onClick={closeMobile}>
                   <HelpCircle className="h-4 w-4 text-sky-600" />
                   <span>{t("navGuide")}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip={t("navSettings")}>
-                <Link href="/settings" onClick={closeMobile}>
-                  <Settings className="h-4 w-4 text-slate-600" />
-                  <span>{t("navSettings")}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

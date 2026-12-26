@@ -65,6 +65,7 @@ export default function EntryPage() {
   const registers = useRegisters(currentPharmacy?.id, role);
   const [form, setForm] = useState<FormState>(initialForm);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState<{ name: string; sizeKb: number } | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -100,22 +101,63 @@ export default function EntryPage() {
     </p>
   );
 
-  const validate = () => {
+  const STEP_FIELDS: Record<1 | 2, Array<keyof FormState>> = {
+    1: ["brand_name", "qty_supplied", "supply_date", "manufacturer", "batch_no", "expiry_month"],
+    2: ["prescriber_name", "prescriber_address", "prescriber_reg_no", "patient_name", "patient_address"],
+  };
+
+  const validateFields = (keys: Array<keyof FormState>) => {
     const next: Partial<Record<keyof FormState, string>> = {};
-    for (const key of REQUIRED) {
+    for (const key of keys) {
       const value = String(form[key] ?? "").trim();
-      if (!value) next[key] = "Required (Rule 65(3)(1))";
+      if (!value) next[key] = "Required";
     }
-    const regError = prescriberRegError(form.prescriber_reg_no);
-    if (regError) next.prescriber_reg_no = regError;
-    if (form.qty_supplied && Number(form.qty_supplied) <= 0) {
+    if (keys.includes("prescriber_reg_no")) {
+      const regError = prescriberRegError(form.prescriber_reg_no);
+      if (regError) next.prescriber_reg_no = regError;
+    }
+    if (keys.includes("qty_supplied") && form.qty_supplied && Number(form.qty_supplied) <= 0) {
       next.qty_supplied = "Quantity must be greater than 0";
     }
-    if (detected?.schedule === "X") {
+    if (keys.includes("brand_name") && detected?.schedule === "X") {
       next.brand_name = "This is a Schedule X drug — record it in Schedule X Stock (Rule 65(21)).";
     }
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    setErrors((prev) => {
+      const updated = { ...prev };
+      for (const k of keys) updated[k] = next[k];
+      return updated;
+    });
+    return next;
+  };
+
+  const validate = () => {
+    const errs = validateFields(REQUIRED);
+    if (Object.keys(errs).length > 0) {
+      const hasStep1 = STEP_FIELDS[1].some((k) => errs[k]);
+      setStep(hasStep1 ? 1 : 2);
+      return false;
+    }
+    return true;
+  };
+
+  const goNext = () => {
+    if (step === 1) {
+      const errs = validateFields(STEP_FIELDS[1]);
+      if (Object.keys(errs).length > 0) {
+        toast.error("Please fill all medicine details first.");
+        return;
+      }
+      setStep(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (step === 2) {
+      const errs = validateFields(STEP_FIELDS[2]);
+      if (Object.keys(errs).length > 0) {
+        toast.error("Please fill doctor and patient details.");
+        return;
+      }
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const save = async (andNew: boolean) => {
@@ -185,6 +227,7 @@ export default function EntryPage() {
         }));
         setPhoto(null);
         setPhotoFile(null);
+        setStep(2);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         router.push("/h1-register");
@@ -203,23 +246,43 @@ export default function EntryPage() {
   };
 
   return (
-    <main className="p-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <main className="mx-auto w-full max-w-3xl p-4 md:p-6">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t("entryTitle")}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
-            {t("entrySubtitle")}
-            <Badge variant="outline">Rule 65(3)(1) · 65(3)(h)</Badge>
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("entryTitle")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("entrySubtitle")}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("viewRegister")}</Button>
-          <Button onClick={() => router.push("/print")}>{t("printRegister")}</Button>
-        </div>
+        <Badge variant="secondary" className="font-mono text-xs">
+          {nextSerial}
+        </Badge>
+      </div>
+
+      {/* 3-Step progress tabs */}
+      <div className="mb-5 grid grid-cols-3 gap-2">
+        {[
+          { n: 1 as const, label: "1. Medicine" },
+          { n: 2 as const, label: "2. Doctor & Patient" },
+          { n: 3 as const, label: "3. Photo & Save" },
+        ].map((s) => (
+          <button
+            key={s.n}
+            type="button"
+            onClick={() => setStep(s.n)}
+            className={`rounded-lg border px-2 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+              step === s.n
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : step > s.n
+                  ? "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100/70"
+                  : "bg-card text-muted-foreground hover:bg-muted/50"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
       </div>
 
       {isReadOnly && (
-        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
+        <div role="status" className="mb-5 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             <strong>View only.</strong> Only a Registered Pharmacist or Owner can add H1 entries.
@@ -227,15 +290,12 @@ export default function EntryPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          {/* 1 — Drug, Quantity & Date */}
+      <div className="min-w-0 space-y-4">
+        {/* STEP 1 — Medicine, Batch & Expiry */}
+        <div className={step === 1 ? "space-y-4" : "hidden"}>
           <Card>
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-50 text-sm font-bold text-teal-700">1</span>
-                {t("secDrug")} &amp; {t("secDate")} <Badge variant="outline">(a) (b) (e)</Badge>
-              </CardTitle>
+              <CardTitle className="text-base">{t("lblDrug")} &amp; {t("lblQty")}</CardTitle>
               <CardDescription>{t("entryDrugHint")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -244,7 +304,7 @@ export default function EntryPage() {
                 <Input
                   id="brand"
                   className={`mt-1.5 ${errors.brand_name ? "border-destructive" : ""}`}
-                  placeholder="e.g. Pregabalin, Alprazolam, Ketamine…"
+                  placeholder="e.g. Cefixime, Alprazolam, Pregabalin…"
                   value={form.brand_name}
                   onChange={set("brand_name")}
                   autoComplete="off"
@@ -274,7 +334,7 @@ export default function EntryPage() {
                   <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-dashed bg-muted/40 px-3 py-2.5 text-sm">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" />
                     <span className="flex-1">
-                      <strong>Schedule {detected.schedule} detected</strong> — {detected.molecule} · {detected.listVersion}
+                      <strong>Schedule {detected.schedule}</strong> — {detected.molecule}
                     </span>
                     <Badge variant={detected.schedule === "H1" ? "default" : "destructive"}>{detected.schedule}</Badge>
                   </div>
@@ -321,13 +381,35 @@ export default function EntryPage() {
             </CardContent>
           </Card>
 
-          {/* 2 — Prescriber */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-50 text-sm font-bold text-teal-700">2</span>
-                {t("secPrescriber")} <Badge variant="outline">(c)</Badge>
-              </CardTitle>
+              <CardTitle className="text-base">{t("lblManufacturer")}, {t("lblBatch")} &amp; {t("lblExpiry")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="mfr">{t("lblManufacturer")} <span className="text-destructive">*</span></Label>
+                <Input id="mfr" className={`mt-1.5 ${errors.manufacturer ? "border-destructive" : ""}`} value={form.manufacturer} onChange={set("manufacturer")} />
+                {fieldError("manufacturer")}
+              </div>
+              <div>
+                <Label htmlFor="batch">{t("lblBatch")} <span className="text-destructive">*</span></Label>
+                <Input id="batch" className={`mt-1.5 ${errors.batch_no ? "border-destructive" : ""}`} value={form.batch_no} onChange={set("batch_no")} />
+                {fieldError("batch_no")}
+              </div>
+              <div>
+                <Label htmlFor="expiry">{t("lblExpiry")} <span className="text-destructive">*</span></Label>
+                <Input id="expiry" type="month" className={`mt-1.5 ${errors.expiry_month ? "border-destructive" : ""}`} value={form.expiry_month} onChange={set("expiry_month")} />
+                {fieldError("expiry_month")}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* STEP 2 — Doctor & Patient */}
+        <div className={step === 2 ? "space-y-4" : "hidden"}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Doctor (Prescriber)</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -348,13 +430,9 @@ export default function EntryPage() {
             </CardContent>
           </Card>
 
-          {/* 3 — Patient */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-50 text-sm font-bold text-teal-700">3</span>
-                {t("secPatient")} <Badge variant="outline">(d)</Badge>
-              </CardTitle>
+              <CardTitle className="text-base">Patient</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
@@ -385,7 +463,7 @@ export default function EntryPage() {
                           <span className="block truncate font-semibold">{p.patient_name}</span>
                           <span className="block truncate text-xs text-muted-foreground">{p.patient_address} · {p.prescriber_name}</span>
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">{p.visits} baar</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{p.visits}x</span>
                       </button>
                     ))}
                   </div>
@@ -398,46 +476,13 @@ export default function EntryPage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* 4 — Manufacturer / Batch / Expiry */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-50 text-sm font-bold text-teal-700">4</span>
-                {t("secMfr")} <Badge variant="outline">(f)</Badge>
-              </CardTitle>
-              <CardDescription>{t("mfrMandatoryNote")}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="mfr">{t("lblManufacturer")} <span className="text-destructive">*</span></Label>
-                <Input id="mfr" className={`mt-1.5 ${errors.manufacturer ? "border-destructive" : ""}`} value={form.manufacturer} onChange={set("manufacturer")} />
-                {fieldError("manufacturer")}
-              </div>
-              <div>
-                <Label htmlFor="batch">{t("lblBatch")} <span className="text-destructive">*</span></Label>
-                <Input id="batch" className={`mt-1.5 ${errors.batch_no ? "border-destructive" : ""}`} value={form.batch_no} onChange={set("batch_no")} />
-                {fieldError("batch_no")}
-              </div>
-              <div>
-                <Label htmlFor="expiry">{t("lblExpiry")} <span className="text-destructive">*</span></Label>
-                <Input id="expiry" type="month" className={`mt-1.5 ${errors.expiry_month ? "border-destructive" : ""}`} value={form.expiry_month} onChange={set("expiry_month")} />
-                {fieldError("expiry_month")}
-              </div>
-              <div>
-                <Label htmlFor="pharm">{t("pharmacist")} <span className="text-destructive">*</span></Label>
-                <Input id="pharm" className="mt-1.5" value={currentUser?.full_name ?? "Demo Pharmacist"} readOnly />
-                <p className="mt-1 text-xs text-muted-foreground">{t("signatureNote")}</p>
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
-        {/* Right rail */}
-        <div className="space-y-4">
+        {/* STEP 3 — Photo & Save */}
+        <div className={step === 3 ? "space-y-4" : "hidden"}>
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
                 <Camera className="h-5 w-5 text-teal-700" /> {t("rxPhotoTitle")}
               </CardTitle>
               <CardDescription>{t("rxPhotoDesc")}</CardDescription>
@@ -484,63 +529,67 @@ export default function EntryPage() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-teal-700" /> {t("entrySummary")}
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CheckCircle2 className="h-5 w-5 text-teal-700" /> Ready to Save
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-end justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("serialAutoLabel")}</p>
-                  <p className="font-mono text-2xl font-bold text-teal-700">{nextSerial}</p>
-                </div>
-                <Badge variant="secondary" className="text-green-700">● {t("gapFree")}</Badge>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Serial No.</span>
+                <span className="font-mono font-bold text-teal-700">{nextSerial}</span>
               </div>
-              <div className="rounded-lg border bg-muted/20 p-3.5">
-                <p className="text-sm font-semibold">{t("retentionRule")}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t("retentionDeleteLock").replace("{d}", retentionUntil(form.supply_date || "2026-12-23", 3))}
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Medicine</span>
+                <span className="font-medium">{form.brand_name || "—"} ({form.qty_supplied || 0})</span>
               </div>
-              <div className="space-y-2 border-t pt-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-muted-foreground">{t("rxPhotoTitle")}</span>
-                  <Badge variant={photo ? "secondary" : "outline"} className={photo ? "text-emerald-700" : ""}>
-                    {photo ? "Attached" : "Optional"}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t("lblDate")}</span>
-                  <span className="font-mono text-xs">{form.supply_date || "—"}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">{t("lblDrug")}</span>
-                  <span className="max-w-[180px] truncate text-xs font-medium">{form.brand_name || "—"}</span>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Batch / Expiry</span>
+                <span className="font-mono text-xs">{form.batch_no || "—"} · {form.expiry_month || "—"}</span>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Doctor</span>
+                <span className="font-medium">{form.prescriber_name || "—"}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Patient</span>
+                <span className="font-medium">{form.patient_name || "—"}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t pt-2">
+                <span className="text-muted-foreground">Retain until</span>
+                <span className="font-mono text-xs">{retentionUntil(form.supply_date || "2026-12-23", 3)}</span>
+              </div>
+              <p className="pt-1 text-xs text-muted-foreground">
+                Pharmacist: <strong>{currentUser?.full_name ?? "Pharmacist"}</strong> · {t("signatureNote")}
+              </p>
             </CardContent>
           </Card>
         </div>
       </div>
 
-      <div className="sticky bottom-14 z-30 -mx-6 mt-6 flex flex-wrap items-center gap-2 border-t bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur md:bottom-4 md:mx-0 md:gap-4 md:rounded-xl md:border md:px-4 md:py-3">
-        <div className="hidden min-w-[200px] flex-1 sm:block">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("serialPending")}</p>
-          <p className="font-mono text-sm font-bold">
-            {nextSerial} · {form.supply_date || "—"} · {form.bill_no || "B-"}
-          </p>
+      {/* Step navigation / Save bar */}
+      <div className="sticky bottom-14 z-30 mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/95 p-3 shadow-md backdrop-blur md:bottom-4">
+        <div className="flex gap-2">
+          {step === 1 ? (
+            <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("cancel")}</Button>
+          ) : (
+            <Button variant="outline" onClick={() => setStep((s) => (s === 3 ? 2 : 1))}>← Back</Button>
+          )}
         </div>
-        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Ctrl</kbd> +{" "}
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[11px]">Enter</kbd> {t("ctrlEnterSave")}
-          </span>
-          <Button variant="outline" onClick={() => router.push("/h1-register")}>{t("cancel")}</Button>
-          <Button variant="secondary" disabled={saving || isReadOnly} onClick={() => save(true)}>{t("saveAndNew")}</Button>
-          <Button disabled={saving || isReadOnly} onClick={() => save(false)} className="sm:px-7">
-            {saving ? "…" : t("saveEntry")}
-          </Button>
+
+        <div className="flex flex-wrap gap-2">
+          {step < 3 ? (
+            <Button onClick={goNext} className="px-6">Next →</Button>
+          ) : (
+            <>
+              <Button variant="secondary" disabled={saving || isReadOnly} onClick={() => save(true)}>
+                {t("saveAndNew")}
+              </Button>
+              <Button disabled={saving || isReadOnly} onClick={() => save(false)} className="px-6">
+                {saving ? "…" : t("saveEntry")}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </main>

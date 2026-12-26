@@ -68,8 +68,9 @@ const DICT: Record<string, { en: string; hi: string }> = {
   },
   ctrlEnterSave: { en: "to save", hi: "सेव करने के लिए" },
   // Sidebar / shell
-  navRegisterGroup: { en: "Register", hi: "रजिस्टर" },
-  navOverviewGroup: { en: "Overview", hi: "झलक" },
+  navRegisterGroup: { en: "Daily Work", hi: "रोज़ का काम" },
+  navMoreGroup: { en: "More", hi: "अन्य" },
+  navOverviewGroup: { en: "Store", hi: "स्टोर" },
   navNewEntry: { en: "New H1 Entry", hi: "नई H1 एंट्री" },
   navRegister: { en: "H1 Register", hi: "H1 रजिस्टर" },
   navXStock: { en: "Schedule X Stock", hi: "अनुसूची X स्टॉक" },

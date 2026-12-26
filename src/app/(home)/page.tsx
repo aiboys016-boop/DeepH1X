@@ -1,83 +1,96 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpenCheck,
+  Building2,
   Clock,
-  Eye,
   PlusCircle,
   Printer,
   Scale,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
+import { usePowerSync } from "@/lib/powersync/PowersyncProvider";
+import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
 import { retentionUntil, daysLeft } from "@/lib/compliance";
+import { localIsoDate } from "@/lib/local-date";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import ConnectionStatusBadge from "@/components/deeph1x/connection-status-badge";
 
-function KpiCard({
-  value,
-  label,
-  icon,
-  tone,
-  href,
-  cta,
-}: {
-  value: string;
-  label: string;
-  icon: React.ReactNode;
-  tone: "teal" | "amber" | "rose" | "red";
-  href: string;
-  cta: string;
-}) {
-  const tones: Record<string, string> = {
-    teal: "border-teal-600 text-teal-600 bg-teal-100 text-teal-800",
-    amber: "border-amber-600 text-amber-600 bg-amber-100 text-amber-800",
-    rose: "border-rose-600 text-rose-600 bg-rose-100 text-rose-800",
-    red: "border-red-600 text-red-600 bg-red-100 text-red-800",
-  };
-  const [border, iconColor, footBg, footFg] = tones[tone].split(" ");
-  return (
-    <div className={`flex min-h-[168px] flex-col overflow-hidden rounded-xl border-2 ${border} bg-card shadow-sm`}>
-      <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-5">
-        <span className={iconColor}>{icon}</span>
-        <p className="text-[22px] font-extrabold tracking-tight">{value}</p>
-        <p className="text-center text-sm text-muted-foreground">{label}</p>
-      </div>
-      <Link
-        href={href}
-        className={`flex items-center justify-center gap-1 px-3 py-2.5 text-sm font-semibold ${footBg} ${footFg}`}
-      >
-        {cta} <span aria-hidden>›</span>
-      </Link>
-    </div>
-  );
-}
-
 export default function DashboardPage() {
-  const { currentPharmacy, loading: authLoading } = useAuth();
+  const { currentPharmacy, role, loading: authLoading, refresh: refreshAuth } = useAuth();
+  const { db } = usePowerSync();
   const { t, lang } = useLanguage();
   const registers = useRegisters(currentPharmacy?.id);
 
-  const year = new Date().getFullYear();
-  const gaps = registers.serialGaps(year);
-  const thisMonth = registers.h1Entries.filter((e) =>
-    e.supply_date.startsWith(`${year}-${String(new Date().getMonth() + 1).padStart(2, "0")}`)
-  ).length;
-  const expiring = registers.retentionExpiring(30);
+  const [storeName, setStoreName] = useState("");
+  const [licenceNo, setLicenceNo] = useState("");
+  const [savingStore, setSavingStore] = useState(false);
 
+  useEffect(() => {
+    if (currentPharmacy?.name) setStoreName(currentPharmacy.name);
+    if (currentPharmacy?.license_number) setLicenceNo(currentPharmacy.license_number);
+  }, [currentPharmacy?.name, currentPharmacy?.license_number]);
+
+  const needsSetup =
+    role === "owner" && Boolean(currentPharmacy?.id) && !currentPharmacy?.license_number?.trim();
+
+  const saveQuickSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPharmacy?.id) return;
+    if (!storeName.trim()) {
+      toast.error(lang === "hi" ? "फार्मेसी का नाम लिखें।" : "Please enter your store name.");
+      return;
+    }
+    setSavingStore(true);
+    try {
+      const payload = {
+        name: storeName.trim(),
+        license_number: licenceNo.trim() || null,
+        updated_at: new Date().toISOString(),
+      };
+      if (isDirectSupabaseMode()) {
+        const client = getSupabaseBrowserClient();
+        const { error } = await client
+          .from("pharmacies")
+          .update(payload)
+          .eq("id", currentPharmacy.id);
+        if (error) throw new Error(error.message);
+      } else {
+        await db
+          .updateTable("pharmacies")
+          .set(payload)
+          .where("id", "=", currentPharmacy.id)
+          .execute();
+      }
+      await refreshAuth();
+      toast.success(lang === "hi" ? "स्टोर सेव हो गया।" : "Store details saved.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save store details.");
+    } finally {
+      setSavingStore(false);
+    }
+  };
+
+  const today = localIsoDate();
+  const year = new Date().getFullYear();
+  const monthPrefix = `${year}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+
+  const todayCount = registers.h1Entries.filter((e) => e.supply_date === today).length;
+  const monthCount = registers.h1Entries.filter((e) => e.supply_date.startsWith(monthPrefix)).length;
+  const gaps = registers.serialGaps(year);
+  const expiring = registers.retentionExpiring(30);
   const xDrugs = Array.from(new Set(registers.xEntries.map((e) => e.drug_name))).slice(0, 4);
-  const quickActions = [
-    { title: t("qaNewEntry"), desc: t("qaNewEntryDesc"), href: "/entry", icon: PlusCircle, bg: "bg-teal-50 text-teal-700" },
-    { title: t("qaX"), desc: t("qaXDesc"), href: "/xstock", icon: Scale, bg: "bg-rose-50 text-rose-700" },
-    { title: t("qaPrint"), desc: t("qaPrintDesc"), href: "/print", icon: Printer, bg: "bg-amber-50 text-amber-700" },
-    { title: t("qaOwner"), desc: t("qaOwnerDesc"), href: "/owner", icon: AlertTriangle, bg: "bg-red-50 text-red-700" },
-    { title: t("qaGap"), desc: t("qaGapDesc"), href: "/h1-register", icon: Eye, bg: "bg-green-50 text-green-700" },
-  ];
 
   if (authLoading || registers.loading) {
     return (
@@ -91,133 +104,227 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">{t("dashTitle")}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
-          {t("dashWelcome")} {currentPharmacy?.name ?? "your pharmacy"}
+    <main className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+      {/* Calm greeting */}
+      <div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("dashTitle")}</h1>
           <ConnectionStatusBadge />
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground md:text-base">
+          {currentPharmacy?.name ?? "My Pharmacy"}
+          {currentPharmacy?.license_number ? ` · ${currentPharmacy.license_number}` : ""}
         </p>
       </div>
 
-      {/* Clear 3-step guide so first-time staff immediately know the workflow */}
-      <section className="mb-6 rounded-xl border bg-card p-4 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          {t("dashFlowTitle")}
-        </h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {[
-            { title: t("dashStep1Title"), desc: t("dashStep1Desc"), href: "/entry", icon: PlusCircle, accent: "bg-teal-50 text-teal-700" },
-            { title: t("dashStep2Title"), desc: t("dashStep2Desc"), href: "/xstock", icon: Scale, accent: "bg-rose-50 text-rose-700" },
-            { title: t("dashStep3Title"), desc: t("dashStep3Desc"), href: "/print", icon: Printer, accent: "bg-amber-50 text-amber-700" },
-          ].map((step) => (
-            <Link
-              key={step.href}
-              href={step.href}
-              className="flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-primary/50 hover:bg-muted/40"
-            >
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${step.accent}`}>
-                <step.icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">{step.title}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{step.desc}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <div className="grid max-[1024px]:grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard value={String(thisMonth)} label={`${t("dashH1Entries")} · ${new Date().toLocaleString(lang === "hi" ? "hi" : "en", { month: "short" })} ${year}`} icon={<BookOpenCheck className="h-7 w-7" />} tone="teal" href="/h1-register" cta={t("dashViewRegister")} />
-        <KpiCard value={String(gaps.length)} label={gaps.length ? `${t("dashSerialGap")} — ${gaps[0]}` : t("dashNoGaps")} icon={<AlertTriangle className="h-7 w-7" />} tone="amber" href="/entry" cta={t("dashVerifyNow")} />
-        <KpiCard value={String(registers.xEntries.length)} label={t("dashXEntries")} icon={<Scale className="h-7 w-7" />} tone="rose" href="/xstock" cta={t("dashOpenLedger")} />
-        <KpiCard value={String(expiring.length)} label={t("dashRetention")} icon={<Clock className="h-7 w-7" />} tone="red" href="/h1-register" cta={t("dashReviewRetention")} />
-      </div>
-
-      <h2 className="mb-4 mt-8 text-xl font-semibold">{t("dashQuickActions")}</h2>
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {quickActions.map((a) => (
-          <Link
-            key={a.title}
-            href={a.href}
-            className="flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
-          >
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${a.bg}`}>
-              <a.icon className="h-5 w-5" />
-            </span>
-            <span>
-              <span className="block font-semibold">{a.title}</span>
-              <span className="mt-0.5 block text-[13px] text-muted-foreground">{a.desc}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-primary" /> {t("retentionTitle")}
+      {/* 10-second first-run setup — disappears once licence number is saved */}
+      {needsSetup && (
+        <Card className="border-2 border-teal-200 bg-teal-50/40">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Building2 className="h-5 w-5 text-teal-700" />
+              {lang === "hi"
+                ? "10 सेकंड में अपनी फार्मेसी सेट करें"
+                : "Set up your store in 10 seconds"}
             </CardTitle>
             <CardDescription>
-              {t("retentionDesc")}
+              {lang === "hi"
+                ? "ये जानकारी आपके हर प्रिंट रजिस्टर पेज पर दिखेगी।"
+                : "This appears on your printed A4 register header."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {registers.h1Entries.slice(0, 4).map((e) => {
-              const until = retentionUntil(e.supply_date, 3);
-              const left = daysLeft(until);
-              const pct = Math.min(100, Math.max(4, 100 - (left / 1095) * 100));
-              return (
-                <div key={e.id} className="grid grid-cols-[150px_1fr_110px] items-center gap-3 py-1.5 text-sm">
-                  <span className="truncate">{e.serial_no}</span>
-                  <span className="h-2.5 overflow-hidden rounded-full bg-muted">
-                    <span className={`block h-full rounded-full ${left <= 30 ? "bg-red-600" : left <= 365 ? "bg-amber-500" : "bg-green-600"}`} style={{ width: `${pct}%` }} />
-                  </span>
-                  <span className="text-right text-muted-foreground">
-                    {left <= 0 ? "✓" : `${left} ${t("daysLeft")}`}
-                  </span>
-                </div>
-              );
-            })}
-            {registers.h1Entries.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("dashEmptyH1")}</p>
-            )}
+          <CardContent>
+            <form onSubmit={saveQuickSetup} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="qs-name">{lang === "hi" ? "फार्मेसी का नाम" : "Store name"}</Label>
+                <Input
+                  id="qs-name"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  placeholder="e.g. Shree Medical Store"
+                  className="bg-background"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qs-lic">{lang === "hi" ? "ड्रग लाइसेंस नं." : "Drug Licence No."}</Label>
+                <Input
+                  id="qs-lic"
+                  value={licenceNo}
+                  onChange={(e) => setLicenceNo(e.target.value)}
+                  placeholder="e.g. DL-20B-12345"
+                  className="bg-background"
+                />
+              </div>
+              <Button type="submit" disabled={savingStore}>
+                {savingStore ? "…" : lang === "hi" ? "सेव करें" : "Save"}
+              </Button>
+            </form>
           </CardContent>
         </Card>
+      )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Scale className="h-5 w-5 text-primary" /> {t("xClosingTitle")}
-            </CardTitle>
-            <CardDescription>{t("xClosingDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {xDrugs.map((d) => {
-              const { closing } = registers.balanceFor(d);
-              return (
-                <div key={d} className="flex items-center justify-between border-b border-dashed pb-2 last:border-0">
-                  <span className="flex items-center gap-2">
-                    <span className="font-semibold">{d}</span>
-                    <Badge variant="destructive" className="bg-rose-50 text-rose-700">X</Badge>
-                  </span>
-                  <span className={`font-bold tabular-nums ${closing <= 2 ? "text-destructive" : ""}`}>
-                    {closing}
-                  </span>
-                </div>
-              );
-            })}
-            {xDrugs.length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("dashEmptyX")}</p>
-            )}
-            <Button asChild variant="outline" className="mt-2">
-              <Link href="/xstock">{t("dashOpenLedger")} →</Link>
+      {/* 2 unmistakable primary actions */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Button asChild size="lg" className="h-16 justify-between px-5 text-base font-semibold shadow-sm">
+          <Link href="/entry">
+            <span className="flex items-center gap-3">
+              <PlusCircle className="h-6 w-6" />
+              {lang === "hi" ? "नई H1 बिक्री जोड़ें" : "Add H1 Sale"}
+            </span>
+            <ArrowRight className="h-5 w-5 opacity-80" />
+          </Link>
+        </Button>
+
+        <Button
+          asChild
+          variant="outline"
+          size="lg"
+          className="h-16 justify-between px-5 text-base font-semibold shadow-sm"
+        >
+          <Link href="/print">
+            <span className="flex items-center gap-3">
+              <Printer className="h-6 w-6 text-primary" />
+              {lang === "hi" ? "रजिस्टर प्रिंट / PDF" : "Print / Save PDF"}
+            </span>
+            <ArrowRight className="h-5 w-5 text-muted-foreground" />
+          </Link>
+        </Button>
+      </div>
+
+      {/* Single alert banner only when an issue actually exists */}
+      {(gaps.length > 0 || expiring.length > 0) && (
+        <Link
+          href="/owner"
+          className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition-colors hover:bg-amber-100/70"
+        >
+          <span className="flex items-center gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              {gaps.length > 0 && (
+                <strong>
+                  {gaps.length}{" "}
+                  {lang === "hi" ? "सीरियल नंबर छूटा हुआ" : "missing serial number(s)"}
+                </strong>
+              )}
+              {gaps.length > 0 && expiring.length > 0 ? " · " : ""}
+              {expiring.length > 0 && (
+                <span>
+                  {expiring.length}{" "}
+                  {lang === "hi" ? "रिकॉर्ड 3 वर्ष पूरे होने वाले" : "record(s) nearing 3-yr end"}
+                </span>
+              )}
+            </span>
+          </span>
+          <span className="shrink-0 font-semibold underline">{t("qaOwner")} →</span>
+        </Link>
+      )}
+
+      {/* Compact, quiet stats strip */}
+      <div className="grid grid-cols-3 divide-x rounded-xl border bg-card shadow-sm">
+        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-muted/40">
+          <p className="text-2xl font-extrabold tabular-nums">{todayCount}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{lang === "hi" ? "आज" : "Today"}</p>
+        </Link>
+        <Link href="/h1-register" className="p-4 text-center transition-colors hover:bg-muted/40">
+          <p className="text-2xl font-extrabold tabular-nums">{monthCount}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {lang === "hi" ? "इस महीने" : "This month"}
+          </p>
+        </Link>
+        <Link href="/xstock" className="p-4 text-center transition-colors hover:bg-muted/40">
+          <p className="text-2xl font-extrabold tabular-nums">{registers.xEntries.length}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {lang === "hi" ? "X स्टॉक" : "X stock"}
+          </p>
+        </Link>
+      </div>
+
+      {/* Show clean secondary links if brand new; show live lists once data exists */}
+      {registers.h1Entries.length === 0 && registers.xEntries.length === 0 ? (
+        <Card className="border-dashed bg-muted/20">
+          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+            <BookOpenCheck className="h-9 w-9 text-teal-600" />
+            <div>
+              <p className="font-semibold">
+                {lang === "hi" ? "आपका रजिस्टर तैयार है" : "Your register is ready"}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {lang === "hi"
+                  ? "पहली शेड्यूल H1 बिक्री दर्ज करने के लिए ऊपर 'नई H1 बिक्री जोड़ें' पर क्लिक करें।"
+                  : "Click 'Add H1 Sale' above to record your first medicine sale."}
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/guide">{t("navGuide")}</Link>
             </Button>
           </CardContent>
         </Card>
-      </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {registers.h1Entries.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Clock className="h-4 w-4 text-primary" /> {t("retentionTitle")}
+                </CardTitle>
+                <CardDescription>{t("retentionDesc")}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {registers.h1Entries.slice(0, 4).map((e) => {
+                  const until = retentionUntil(e.supply_date, 3);
+                  const left = daysLeft(until);
+                  const pct = Math.min(100, Math.max(4, 100 - (left / 1095) * 100));
+                  return (
+                    <div key={e.id} className="grid grid-cols-[120px_1fr_80px] items-center gap-2 py-1 text-xs">
+                      <span className="truncate font-mono">{e.serial_no}</span>
+                      <span className="h-2 overflow-hidden rounded-full bg-muted">
+                        <span
+                          className={`block h-full rounded-full ${left <= 30 ? "bg-red-600" : left <= 365 ? "bg-amber-500" : "bg-green-600"}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </span>
+                      <span className="text-right text-muted-foreground">
+                        {left <= 0 ? "✓" : `${left} ${t("daysLeft")}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
+
+          {xDrugs.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Scale className="h-4 w-4 text-primary" /> {t("xClosingTitle")}
+                </CardTitle>
+                <CardDescription>{t("xClosingDesc")}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {xDrugs.map((d) => {
+                  const { closing } = registers.balanceFor(d);
+                  return (
+                    <div key={d} className="flex items-center justify-between border-b border-dashed pb-2 text-sm last:border-0">
+                      <span className="flex items-center gap-2">
+                        <span className="font-medium">{d}</span>
+                        <Badge variant="destructive" className="bg-rose-50 text-rose-700">X</Badge>
+                      </span>
+                      <span className={`font-bold tabular-nums ${closing <= 2 ? "text-destructive" : ""}`}>
+                        {closing}
+                      </span>
+                    </div>
+                  );
+                })}
+                <Button asChild variant="outline" size="sm" className="mt-1">
+                  <Link href="/xstock">{t("dashOpenLedger")} →</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
     </main>
   );
 }
