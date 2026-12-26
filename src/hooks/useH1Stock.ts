@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import toast from "react-hot-toast";
 import type { H1EntriesTable } from "@/types/database-types";
 import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
+import { csvCell } from "@/lib/csv";
 
 export interface H1StockItem {
   id: string;
@@ -72,7 +74,7 @@ function purchaseKey(pharmacyId: string) {
 }
 
 export function normDrug(s?: string | null) {
-  return (s ?? "").trim().toLowerCase();
+  return (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 export function matchH1Stock(
@@ -177,13 +179,13 @@ export function buildMedicineBooks(
         kind: "purchase" as const,
         date: item.txn_date === "0000-01-01" ? "" : item.txn_date,
         // Purchases on the same date run BEFORE sales so opening stock feeds sales cleanly.
-        sortKey: `${item.txn_date}|0|${item.created_at}`,
+        sortKey: `${item.txn_date}|0|${item.created_at ?? ""}`,
         item,
       })),
       ...medSales.map((item) => ({
         kind: "sale" as const,
         date: item.supply_date,
-        sortKey: `${item.supply_date}|1|${item.created_at}|${item.serial_no}`,
+        sortKey: `${item.supply_date}|1|${item.created_at ?? ""}|${item.serial_no ?? ""}`,
         item,
       })),
     ].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
@@ -404,18 +406,23 @@ export function useH1Stock(pharmacyId?: string | null) {
       persistPurchases([...purchases, row]);
       if (isDirectSupabaseMode() && pharmacyId && row.qty_added > 0) {
         const client = getSupabaseBrowserClient();
-        void client.from("h1_stock_purchases").insert({
-          id: row.id,
-          pharmacy_id: pharmacyId,
-          drug_name: row.drug_name,
-          batch_no: row.batch_no,
-          txn_date: row.txn_date,
-          qty_added: row.qty_added,
-          unit: row.unit,
-          bill_no: row.bill_no,
-          note: row.note,
-          created_at: row.created_at,
-        });
+        void client
+          .from("h1_stock_purchases")
+          .insert({
+            id: row.id,
+            pharmacy_id: pharmacyId,
+            drug_name: row.drug_name,
+            batch_no: row.batch_no,
+            txn_date: row.txn_date,
+            qty_added: row.qty_added,
+            unit: row.unit,
+            bill_no: row.bill_no,
+            note: row.note,
+            created_at: row.created_at,
+          })
+          .then(({ error }) => {
+            if (error) toast.error(`Cloud sync failed: ${error.message}`);
+          });
       }
       return row;
     },
@@ -431,7 +438,10 @@ export function useH1Stock(pharmacyId?: string | null) {
           .from("h1_stock_purchases")
           .delete()
           .eq("id", id)
-          .eq("pharmacy_id", pharmacyId);
+          .eq("pharmacy_id", pharmacyId)
+          .then(({ error }) => {
+            if (error) toast.error(`Cloud delete failed: ${error.message}`);
+          });
       }
     },
     [purchases, persistPurchases, pharmacyId]
@@ -446,4 +456,41 @@ export function useH1Stock(pharmacyId?: string | null) {
     addPurchase,
     removePurchase,
   };
+}
+
+export function exportMedicineBookCsv(book: MedicineBook) {
+  const header = [
+    "S. No",
+    "Date",
+    "Patient / Purchase",
+    "Batch No",
+    "Doctor Name",
+    "Sold Qty",
+    "Purchase (+)",
+    "Old Qty",
+    "New Qty (Final Stock)",
+    "Unit",
+    "Bill / Other",
+  ];
+  const rows = book.rows.map((r) => [
+    r.s_no,
+    r.date,
+    r.patient_name,
+    r.batch_no,
+    r.doctor_name,
+    r.kind === "sale" ? r.sold_qty : "",
+    r.kind === "purchase" ? r.added_qty : "",
+    book.has_stock_record ? r.old_qty : "",
+    book.has_stock_record ? r.final_qty : "",
+    r.unit,
+    r.bill_or_other,
+  ]);
+  const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  const slug = book.drug_name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "Medicine";
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${slug}-Stock-Book.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }

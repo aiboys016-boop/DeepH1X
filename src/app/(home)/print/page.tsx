@@ -76,8 +76,11 @@ export default function PrintPage() {
   const [showBlankRows, setShowBlankRows] = useState(true);
 
   useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get("type");
+    const qs = new URLSearchParams(window.location.search);
+    const param = qs.get("type");
     if (param === "x" || param === "book") setRegisterType(param);
+    const drug = qs.get("drug");
+    if (drug) setSelectedBookKey(drug.trim().toLowerCase().replace(/\s+/g, " "));
   }, []);
 
   useEffect(() => {
@@ -877,8 +880,8 @@ export default function PrintPage() {
                       <th className="w-[12%] border border-slate-400 px-2 py-2 text-center font-bold">Batch No</th>
                       <th className="w-[17%] border border-slate-400 px-2 py-2 text-left font-bold">Doctor Name</th>
                       <th className="w-[8%] border border-slate-400 px-2 py-2 text-right font-bold">Sold</th>
-                      <th className="w-[10%] border border-slate-400 px-2 py-2 text-right font-bold">Old / Purch.</th>
-                      <th className="w-[8%] border border-slate-400 px-2 py-2 text-right font-bold">Final</th>
+                      <th className="w-[10%] border border-slate-400 px-2 py-2 text-right font-bold">Old Qty</th>
+                      <th className="w-[8%] border border-slate-400 px-2 py-2 text-right font-bold">New Qty</th>
                       <th className="w-[8%] border border-slate-400 px-2 py-2 text-center font-bold">Bill</th>
                     </tr>
                   </thead>
@@ -903,10 +906,14 @@ export default function PrintPage() {
                           {r.kind === "sale" ? r.sold_qty : "—"}
                         </td>
                         <td className="border border-slate-400 px-2 py-2 text-right font-mono">
-                          {r.kind === "purchase" ? `+${r.added_qty} (${r.old_qty})` : r.old_qty}
+                          {r.kind === "purchase"
+                            ? `+${r.added_qty} (${r.old_qty})`
+                            : activeBook?.has_stock_record
+                              ? r.old_qty
+                              : "—"}
                         </td>
                         <td className="border border-slate-400 px-2 py-2 text-right font-mono font-bold">
-                          {r.final_qty}
+                          {activeBook?.has_stock_record ? r.final_qty : "—"}
                         </td>
                         <td className="border border-slate-400 px-2 py-2 text-center font-mono">
                           {r.bill_or_other}

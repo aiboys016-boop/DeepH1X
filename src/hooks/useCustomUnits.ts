@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
 
 export const DEFAULT_UNITS: string[] = [
@@ -88,11 +89,16 @@ export function useCustomUnits(pharmacyId?: string | null) {
       }
       if (isDirectSupabaseMode() && pharmacyId) {
         const client = getSupabaseBrowserClient();
-        void client.from("pharmacy_units").upsert({
-          pharmacy_id: pharmacyId,
-          units: next,
-          updated_at: new Date().toISOString(),
-        });
+        void client
+          .from("pharmacy_units")
+          .upsert({
+            pharmacy_id: pharmacyId,
+            units: next,
+            updated_at: new Date().toISOString(),
+          })
+          .then(({ error }) => {
+            if (error) toast.error(`Could not sync units: ${error.message}`);
+          });
       }
     },
     [pharmacyId]

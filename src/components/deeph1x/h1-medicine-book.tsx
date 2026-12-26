@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, PackagePlus, PlusCircle, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -58,6 +58,7 @@ interface Props {
     note?: string;
   }) => void;
   onRemovePurchase: (id: string) => void;
+  onActiveBookChange?: (book: MedicineBook | undefined) => void;
 }
 
 export default function H1MedicineBook({
@@ -68,6 +69,7 @@ export default function H1MedicineBook({
   legacyOpening,
   onAddPurchase,
   onRemovePurchase,
+  onActiveBookChange,
 }: Props) {
   const router = useRouter();
   const books = useMemo(
@@ -116,6 +118,10 @@ export default function H1MedicineBook({
     if (books.length === 0) return undefined;
     return books.find((b) => b.drug_key === selectedKey) ?? books[0];
   }, [books, selectedKey]);
+
+  useEffect(() => {
+    onActiveBookChange?.(activeBook);
+  }, [activeBook, onActiveBookChange]);
 
   const monthLabel = new Date().toLocaleDateString("en-IN", {
     month: "short",
@@ -432,6 +438,24 @@ export default function H1MedicineBook({
             </div>
           </div>
 
+          {/* Helpful nudge when medicine has sales but no opening stock added yet */}
+          {!activeBook.has_stock_record && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
+              <span>
+                No opening / purchase stock added for <strong>{activeBook.drug_name}</strong> yet. Add stock to calculate <strong>Old Qty → New Qty</strong>.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 border-amber-400 bg-white text-xs text-amber-900 hover:bg-amber-100"
+                onClick={() => openAddPurchase(activeBook, false)}
+              >
+                <PackagePlus className="mr-1 h-3 w-3" /> Add Opening Stock
+              </Button>
+            </div>
+          )}
+
           {/* Mobile Ruled Slip Cards */}
           <div className="divide-y divide-sky-200/80 md:hidden">
             {activeBook.rows.map((row) => (
@@ -470,25 +494,27 @@ export default function H1MedicineBook({
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-xs">
                   <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
-                    Old: <strong>{row.old_qty}</strong>
+                    Old: <strong>{activeBook.has_stock_record ? row.old_qty : "—"}</strong>
                   </span>
                   {row.kind === "purchase" ? (
                     <span className="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
-                      +{row.added_qty} {row.unit}
+                      +{row.added_qty} {shortUnit(row.unit)}
                     </span>
                   ) : (
                     <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
-                      Sold: {row.sold_qty} {row.unit}
+                      Sold: {row.sold_qty} {shortUnit(row.unit)}
                     </span>
                   )}
                   <span
                     className={`rounded px-2 py-0.5 font-bold ${
-                      row.final_qty <= 0
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-teal-100 text-teal-900"
+                      !activeBook.has_stock_record
+                        ? "bg-slate-100 text-slate-600"
+                        : row.final_qty <= 0
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-teal-100 text-teal-900"
                     }`}
                   >
-                    Final: {row.final_qty}
+                    New: {activeBook.has_stock_record ? row.final_qty : "—"}
                   </span>
                   {row.bill_or_other !== "—" && (
                     <span className="text-[11px] text-slate-500">· {row.bill_or_other}</span>
@@ -515,7 +541,7 @@ export default function H1MedicineBook({
                     S. No
                   </TableHead>
                   <TableHead className="w-[21%] border-r border-slate-300 px-2.5 py-2.5 font-bold text-slate-900">
-                    Patient Name
+                    Patient / Purchase
                   </TableHead>
                   <TableHead className="w-[12%] border-r border-slate-300 px-2 py-2.5 font-bold text-slate-900">
                     Batch No
@@ -527,10 +553,10 @@ export default function H1MedicineBook({
                     Sold
                   </TableHead>
                   <TableHead className="w-[12%] border-r border-slate-300 px-2 py-2.5 text-right font-bold text-slate-900">
-                    Old / Purchase
+                    Old Qty
                   </TableHead>
                   <TableHead className="w-[11%] border-r border-slate-300 px-2 py-2.5 text-right font-bold text-slate-900">
-                    Final Stock
+                    New Qty
                   </TableHead>
                   <TableHead className="w-[10%] px-2 py-2.5 font-bold text-slate-900">
                     Bill / Other
@@ -593,24 +619,34 @@ export default function H1MedicineBook({
                             {shortUnit(row.unit)} (was {row.old_qty})
                           </span>
                         </span>
-                      ) : (
+                      ) : activeBook.has_stock_record ? (
                         <span className="text-slate-700">
                           {row.old_qty}
                           <span className="ml-1 text-[10px] font-normal text-slate-400">{shortUnit(row.unit)}</span>
                         </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
                     </TableCell>
                     <TableCell
                       className={`border-r border-slate-300/80 px-2 py-2.5 text-right font-mono font-bold ${
-                        row.final_qty <= 0
-                          ? "text-rose-700"
-                          : row.final_qty <= 10
-                            ? "text-amber-700"
-                            : "text-teal-800"
+                        !activeBook.has_stock_record
+                          ? "text-slate-400"
+                          : row.final_qty <= 0
+                            ? "text-rose-700"
+                            : row.final_qty <= 10
+                              ? "text-amber-700"
+                              : "text-teal-800"
                       }`}
                     >
-                      {row.final_qty}
-                      <span className="ml-1 text-[10px] font-normal text-slate-500">{shortUnit(row.unit)}</span>
+                      {activeBook.has_stock_record ? (
+                        <>
+                          {row.final_qty}
+                          <span className="ml-1 text-[10px] font-normal text-slate-500">{shortUnit(row.unit)}</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="px-2 py-2.5 font-mono text-slate-600">
                       <span className="block truncate">{row.bill_or_other}</span>

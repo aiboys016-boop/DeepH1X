@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import toast from "react-hot-toast";
 import { localIsoDate } from "@/lib/local-date";
 import { csvCell } from "@/lib/csv";
 import { getSupabaseBrowserClient, isDirectSupabaseMode } from "@/lib/supabase/browser-client";
@@ -178,14 +179,19 @@ export function useCustomRegisters(pharmacyId?: string) {
       persist([book, ...registers]);
       if (isDirectSupabaseMode() && pharmacyId) {
         const client = getSupabaseBrowserClient();
-        void client.from("custom_registers").insert({
-          id: book.id,
-          pharmacy_id: pharmacyId,
-          name: book.name,
-          description: book.description,
-          columns: book.columns,
-          created_at: book.created_at,
-        });
+        void client
+          .from("custom_registers")
+          .insert({
+            id: book.id,
+            pharmacy_id: pharmacyId,
+            name: book.name,
+            description: book.description,
+            columns: book.columns,
+            created_at: book.created_at,
+          })
+          .then(({ error }) => {
+            if (error) toast.error(`Cloud save failed: ${error.message}`);
+          });
       }
       return book;
     },
@@ -227,15 +233,20 @@ export function useCustomRegisters(pharmacyId?: string) {
       if (created && isDirectSupabaseMode() && pharmacyId) {
         const e: CustomRegisterEntry = created;
         const client = getSupabaseBrowserClient();
-        void client.from("custom_register_entries").insert({
-          id: e.id,
-          register_id: registerId,
-          pharmacy_id: pharmacyId,
-          serial: e.serial,
-          entry_date: e.date,
-          values: e.values,
-          created_at: e.created_at,
-        });
+        void client
+          .from("custom_register_entries")
+          .insert({
+            id: e.id,
+            register_id: registerId,
+            pharmacy_id: pharmacyId,
+            serial: e.serial,
+            entry_date: e.date,
+            values: e.values,
+            created_at: e.created_at,
+          })
+          .then(({ error }) => {
+            if (error) toast.error(`Entry cloud sync failed: ${error.message}`);
+          });
       }
     },
     [persist, registers, pharmacyId]
