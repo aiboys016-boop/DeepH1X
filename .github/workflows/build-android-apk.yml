@@ -111,7 +111,7 @@ jobs:
             "isChromeOSOnly": false,
             "isMetaQuest": false,
             "fullScopeUrl": "https://deep-h1-x.vercel.app/",
-            "minSdkVersion": 21,
+            "minSdkVersion": 24,
             "orientation": "default",
             "fingerprints": [],
             "additionalTrustedOrigins": [],
@@ -124,11 +124,24 @@ jobs:
         working-directory: android-build
         run: |
           python3 -m json.tool twa-manifest.json > /dev/null
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          # Bubblewrap expects cmdline-tools/latest or legacy tools/ directory inside androidSdkPath.
+          if [ ! -e "$SDK_DIR/cmdline-tools/latest" ] && [ -d "$SDK_DIR/cmdline-tools" ]; then
+            CT_VER="$(find "$SDK_DIR/cmdline-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+            if [ -n "$CT_VER" ]; then
+              ln -s "$CT_VER" "$SDK_DIR/cmdline-tools/latest"
+            fi
+          fi
+          if [ ! -e "$SDK_DIR/tools" ] && [ -d "$SDK_DIR/cmdline-tools/latest" ]; then
+            ln -s "$SDK_DIR/cmdline-tools/latest" "$SDK_DIR/tools"
+          fi
+          echo "Using SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR"
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
           {
             "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
+            "androidSdkPath": "$SDK_DIR"
           }
           EOF
           bubblewrap update --skipVersionUpgrade
