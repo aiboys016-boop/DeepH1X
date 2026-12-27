@@ -73,6 +73,10 @@ function purchaseKey(pharmacyId: string) {
   return `deeph1x-h1-purchases-${pharmacyId}`;
 }
 
+function deletedPurchaseKey(pharmacyId: string) {
+  return `deeph1x-h1-purchases-trash-${pharmacyId}`;
+}
+
 export function normDrug(s?: string | null) {
   return (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 }
@@ -269,12 +273,14 @@ export function buildMedicineBooks(
 export function useH1Stock(pharmacyId?: string | null) {
   const [items, setItems] = useState<H1StockItem[]>([]);
   const [purchases, setPurchases] = useState<H1PurchaseItem[]>([]);
+  const [deletedPurchases, setDeletedPurchases] = useState<H1PurchaseItem[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!pharmacyId || typeof window === "undefined") {
       setItems([]);
       setPurchases([]);
+      setDeletedPurchases([]);
       setLoaded(true);
       return;
     }
@@ -286,9 +292,14 @@ export function useH1Stock(pharmacyId?: string | null) {
       const rawPurch = window.localStorage.getItem(purchaseKey(pharmacyId));
       const parsedPurch = rawPurch ? (JSON.parse(rawPurch) as unknown) : [];
       setPurchases(Array.isArray(parsedPurch) ? (parsedPurch as H1PurchaseItem[]) : []);
+
+      const rawTrash = window.localStorage.getItem(deletedPurchaseKey(pharmacyId));
+      const parsedTrash = rawTrash ? (JSON.parse(rawTrash) as unknown) : [];
+      setDeletedPurchases(Array.isArray(parsedTrash) ? (parsedTrash as H1PurchaseItem[]) : []);
     } catch {
       setItems([]);
       setPurchases([]);
+      setDeletedPurchases([]);
     } finally {
       setLoaded(true);
     }
@@ -347,6 +358,21 @@ export function useH1Stock(pharmacyId?: string | null) {
       if (pharmacyId && typeof window !== "undefined") {
         try {
           window.localStorage.setItem(purchaseKey(pharmacyId), JSON.stringify(next));
+        } catch {
+          // Ignore storage quota failures silently
+        }
+      }
+    },
+    [pharmacyId]
+  );
+
+  const persistTrash = useCallback(
+    (next: H1PurchaseItem[]) => {
+      const capped = next.slice(0, 30);
+      setDeletedPurchases(capped);
+      if (pharmacyId && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(deletedPurchaseKey(pharmacyId), JSON.stringify(capped));
         } catch {
           // Ignore storage quota failures silently
         }
@@ -430,8 +456,11 @@ export function useH1Stock(pharmacyId?: string | null) {
   );
 
   const removePurchase = useCallback(
-    (id: string) => {
+    (id: string): H1PurchaseItem | undefined => {
+      const target = purchases.find((p) => p.id === id);
+      if (!target) return undefined;
       persistPurchases(purchases.filter((p) => p.id !== id));
+      persistTrash([target, ...deletedPurchases.filter((p) => p.id !== id)]);
       if (isDirectSupabaseMode() && pharmacyId) {
         const client = getSupabaseBrowserClient();
         void client
@@ -443,18 +472,57 @@ export function useH1Stock(pharmacyId?: string | null) {
             if (error) toast.error(`Cloud delete failed: ${error.message}`);
           });
       }
+      return target;
     },
-    [purchases, persistPurchases, pharmacyId]
+    [purchases, deletedPurchases, persistPurchases, persistTrash, pharmacyId]
   );
+
+  const restorePurchase = useCallback(
+    (id: string): H1PurchaseItem | undefined => {
+      const target = deletedPurchases.find((p) => p.id === id);
+      if (!target) return undefined;
+      persistTrash(deletedPurchases.filter((p) => p.id !== id));
+      persistPurchases([...purchases.filter((p) => p.id !== id), target]);
+      if (isDirectSupabaseMode() && pharmacyId && target.qty_added > 0) {
+        const client = getSupabaseBrowserClient();
+        void client
+          .from("h1_stock_purchases")
+          .upsert({
+            id: target.id,
+            pharmacy_id: pharmacyId,
+            drug_name: target.drug_name,
+            batch_no: target.batch_no,
+            txn_date: target.txn_date,
+            qty_added: target.qty_added,
+            unit: target.unit,
+            bill_no: target.bill_no,
+            note: target.note,
+            created_at: target.created_at,
+          })
+          .then(({ error }) => {
+            if (error) toast.error(`Cloud restore failed: ${error.message}`);
+          });
+      }
+      return target;
+    },
+    [purchases, deletedPurchases, persistPurchases, persistTrash, pharmacyId]
+  );
+
+  const clearDeletedPurchases = useCallback(() => {
+    persistTrash([]);
+  }, [persistTrash]);
 
   return {
     items,
     purchases,
+    deletedPurchases,
     loaded,
     upsertStock,
     removeStock,
     addPurchase,
     removePurchase,
+    restorePurchase,
+    clearDeletedPurchases,
   };
 }
 

@@ -103,7 +103,7 @@ export default function RegisterPage() {
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          {canWrite && (
+          {canWrite && viewMode === "legal" && (
             <Button className="col-span-2 w-full sm:order-3 sm:w-auto" onClick={() => router.push("/entry")}>
               <PlusCircle className="mr-2 h-4 w-4" /> {t("navNewEntry")}
             </Button>
@@ -123,7 +123,7 @@ export default function RegisterPage() {
               exportCSV();
             }}
           >
-            {viewMode === "book" ? "Export Book CSV" : t("exportCSV")}
+            {viewMode === "book" ? "CSV" : t("exportCSV")}
           </Button>
           <Button
             variant="outline"
@@ -139,7 +139,7 @@ export default function RegisterPage() {
             }}
           >
             <Printer className="mr-2 h-4 w-4" />
-            {viewMode === "book" ? "Print Stock Book" : t("printRegister")}
+            {viewMode === "book" ? "Print" : t("printRegister")}
           </Button>
         </div>
       </div>
@@ -184,8 +184,8 @@ export default function RegisterPage() {
         </div>
         <p className="text-xs text-muted-foreground">
           {viewMode === "book"
-            ? "One page per medicine · Auto Old Qty → New Qty (no Sign. clutter)"
-            : "Inspector format · Rule 65(3)(1) columns (a)–(g) & Sign."}
+            ? "One page per medicine · Auto Old → New Qty"
+            : "Official Rule 65(3)(1) format with Sign."}
         </p>
       </div>
 
@@ -196,9 +196,11 @@ export default function RegisterPage() {
           h1Entries={registers.h1Entries}
           drugs={registers.drugs}
           purchases={h1Stock.purchases}
+          deletedPurchases={h1Stock.deletedPurchases}
           legacyOpening={h1Stock.items}
           onAddPurchase={h1Stock.addPurchase}
           onRemovePurchase={h1Stock.removePurchase}
+          onRestorePurchase={h1Stock.restorePurchase}
           onActiveBookChange={setActiveBook}
         />
       ) : (

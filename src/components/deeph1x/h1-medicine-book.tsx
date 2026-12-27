@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, PackagePlus, PlusCircle, Trash2 } from "lucide-react";
+import { BookOpen, PackagePlus, PlusCircle, RotateCcw, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { localIsoDate } from "@/lib/local-date";
 import {
@@ -48,6 +48,7 @@ interface Props {
   h1Entries: H1EntriesTable[];
   drugs?: DrugMasterTable[];
   purchases: H1PurchaseItem[];
+  deletedPurchases?: H1PurchaseItem[];
   legacyOpening: H1StockItem[];
   onAddPurchase: (input: {
     drug_name: string;
@@ -58,7 +59,8 @@ interface Props {
     bill_no?: string;
     note?: string;
   }) => void;
-  onRemovePurchase: (id: string) => void;
+  onRemovePurchase: (id: string) => H1PurchaseItem | undefined;
+  onRestorePurchase?: (id: string) => H1PurchaseItem | undefined;
   onActiveBookChange?: (book: MedicineBook | undefined) => void;
 }
 
@@ -68,9 +70,11 @@ export default function H1MedicineBook({
   h1Entries,
   drugs = [],
   purchases,
+  deletedPurchases = [],
   legacyOpening,
   onAddPurchase,
   onRemovePurchase,
+  onRestorePurchase,
   onActiveBookChange,
 }: Props) {
   const router = useRouter();
@@ -91,6 +95,35 @@ export default function H1MedicineBook({
   const [selectedKey, setSelectedKey] = useState<string>("");
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   const [showNewMed, setShowNewMed] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
+
+  const handleDeleteWithUndo = (purchaseId: string) => {
+    const removed = onRemovePurchase(purchaseId);
+    if (!removed) return;
+    toast(
+      (tObj) => (
+        <div className="flex items-center gap-3 text-sm">
+          <span>
+            Removed <strong>+{removed.qty_added} {removed.unit}</strong>
+          </span>
+          {onRestorePurchase && (
+            <button
+              type="button"
+              className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+              onClick={() => {
+                onRestorePurchase(removed.id);
+                toast.dismiss(tObj.id);
+                toast.success(`Restored +${removed.qty_added} ${removed.unit}`);
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      ),
+      { duration: 6000 }
+    );
+  };
 
   const [pDrug, setPDrug] = useState("");
   const [pBatch, setPBatch] = useState("");
@@ -384,49 +417,45 @@ export default function H1MedicineBook({
 
       {/* Authentic Handwritten-Style Single Medicine Notebook Page */}
       {activeBook && (
-        <Card className="gap-0 overflow-hidden border-slate-400/80 bg-[#FFFDF7] p-0 shadow-md">
-          {/* Top Medicine Page Header (like "Cefixime · DATE 15 OCT") */}
-          <div className="border-b-[3px] border-double border-slate-700 bg-gradient-to-b from-slate-50 to-[#FAF6EC] px-4 py-3 md:px-6 md:py-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <span>Medicine Stock Book Page</span>
-              <span className="font-mono">{monthLabel}</span>
-            </div>
-
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="inline-block border-b-2 border-slate-900 pb-0.5 text-xl font-extrabold tracking-tight text-slate-900 md:text-2xl">
-                  {activeBook.drug_name}
-                </h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  Purchased:{" "}
-                  <strong className="font-mono text-slate-900">
-                    {activeBook.total_added} {activeBook.unit}
-                  </strong>
-                  {" · "}Sold:{" "}
-                  <strong className="font-mono text-slate-900">
-                    {activeBook.total_sold} {activeBook.unit}
-                  </strong>
-                  {activeBook.has_stock_record && (
-                    <>
-                      {" · "}Final Stock:{" "}
-                      <strong
-                        className={`font-mono ${
-                          activeBook.final_stock <= 0
+        <Card className="gap-0 overflow-hidden border-slate-300 bg-[#FFFDF7] p-0 shadow-sm">
+          {/* Clean, calm medicine header — 1 summary line + 1 Add Stock button */}
+          <div className="border-b-2 border-slate-300 bg-[#FAF6EC] px-4 py-3.5 md:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+                    {activeBook.drug_name}
+                  </h2>
+                  <span className="font-mono text-[11px] text-slate-500">{monthLabel}</span>
+                </div>
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  <span>
+                    In: <strong className="font-mono text-slate-900">{activeBook.total_added}</strong>
+                  </span>
+                  <span>
+                    Sold: <strong className="font-mono text-slate-900">{activeBook.total_sold}</strong>
+                  </span>
+                  <span>
+                    Left:{" "}
+                    <strong
+                      className={`font-mono ${
+                        !activeBook.has_stock_record
+                          ? "text-slate-400"
+                          : activeBook.final_stock <= 0
                             ? "text-rose-700"
                             : activeBook.final_stock <= 10
                               ? "text-amber-700"
                               : "text-teal-700"
-                        }`}
-                      >
-                        {activeBook.final_stock} {activeBook.unit}
-                      </strong>
-                    </>
-                  )}
+                      }`}
+                    >
+                      {activeBook.has_stock_record ? `${activeBook.final_stock} ${activeBook.unit}` : "—"}
+                    </strong>
+                  </span>
                 </p>
               </div>
 
               {canWrite && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -434,7 +463,7 @@ export default function H1MedicineBook({
                     className="bg-white"
                     onClick={() => openAddPurchase(activeBook, false)}
                   >
-                    <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> Add Stock (+)
+                    <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> Add Stock
                   </Button>
                   <Button type="button" size="sm" onClick={() => goAddSale(activeBook)}>
                     <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Add Sale
@@ -442,27 +471,22 @@ export default function H1MedicineBook({
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Helpful nudge when medicine has sales but no opening stock added yet */}
-          {!activeBook.has_stock_record && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
-              <span>
-                No opening / purchase stock added for <strong>{activeBook.drug_name}</strong> yet. Add stock to calculate <strong>Old Qty → New Qty</strong>.
-              </span>
-              {canWrite && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 border-amber-400 bg-white text-xs text-amber-900 hover:bg-amber-100"
-                  onClick={() => openAddPurchase(activeBook, false)}
-                >
-                  <PackagePlus className="mr-1 h-3 w-3" /> Add Opening Stock
-                </Button>
-              )}
-            </div>
-          )}
+            {!activeBook.has_stock_record && (
+              <p className="mt-2.5 text-xs text-amber-800">
+                Add opening stock to start auto balance (Old → New Qty).{" "}
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="font-semibold underline underline-offset-2 hover:text-amber-950"
+                    onClick={() => openAddPurchase(activeBook, false)}
+                  >
+                    Add now
+                  </button>
+                )}
+              </p>
+            )}
+          </div>
 
           {/* Mobile Ruled Slip Cards */}
           <div className="divide-y divide-sky-200/80 md:hidden">
@@ -492,7 +516,7 @@ export default function H1MedicineBook({
                     <button
                       type="button"
                       aria-label="Delete purchase entry"
-                      onClick={() => onRemovePurchase(row.purchase_id!)}
+                      onClick={() => handleDeleteWithUndo(row.purchase_id!)}
                       className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -537,7 +561,7 @@ export default function H1MedicineBook({
                 onClick={() => goAddSale(activeBook)}
                 className="flex w-full items-center justify-center gap-2 bg-teal-50/40 px-4 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50"
               >
-                <PlusCircle className="h-4 w-4" /> Add next sale to {activeBook.drug_name}
+                <PlusCircle className="h-4 w-4" /> Add Sale
               </button>
             )}
           </div>
@@ -594,7 +618,7 @@ export default function H1MedicineBook({
                           <button
                             type="button"
                             aria-label="Delete purchase entry"
-                            onClick={() => onRemovePurchase(row.purchase_id!)}
+                            onClick={() => handleDeleteWithUndo(row.purchase_id!)}
                             className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -682,6 +706,54 @@ export default function H1MedicineBook({
             </Table>
           </div>
         </Card>
+      )}
+
+      {/* Recently Deleted Stock Entries — 1-click Undo / Restore */}
+      {canWrite && deletedPurchases.length > 0 && onRestorePurchase && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-slate-700">
+              Recently deleted stock ({deletedPurchases.length})
+            </span>
+            <button
+              type="button"
+              className="font-semibold text-teal-700 hover:underline"
+              onClick={() => setShowTrash((v) => !v)}
+            >
+              {showTrash ? "Hide" : "Restore"}
+            </button>
+          </div>
+          {showTrash && (
+            <ul className="mt-2 divide-y divide-slate-200">
+              {deletedPurchases.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <span className="font-semibold text-slate-900">{item.drug_name}</span>
+                    <span className="ml-2 font-mono text-slate-600">
+                      +{item.qty_added} {item.unit}
+                    </span>
+                    <span className="ml-2 font-mono text-[11px] text-slate-500">
+                      {fmtINDate(item.txn_date)}
+                      {item.batch_no ? ` · ${item.batch_no}` : ""}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 bg-white text-xs"
+                    onClick={() => {
+                      onRestorePurchase(item.id);
+                      toast.success(`Restored +${item.qty_added} ${item.unit} to ${item.drug_name}`);
+                    }}
+                  >
+                    <RotateCcw className="mr-1 h-3 w-3" /> Restore
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );
