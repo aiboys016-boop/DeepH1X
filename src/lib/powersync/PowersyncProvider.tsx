@@ -67,7 +67,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
 
     const initializePowerSync = async () => {
       try {
-        console.log("🚀 Starting PowerSync initialization...");
+        if (process.env.NODE_ENV !== 'production') console.log("🚀 Starting PowerSync initialization...");
         setIsConnecting(true);
 
         await powerSyncClient.init();
@@ -77,12 +77,12 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
         // registerListener now returns an unsubscribe function in SDK ≥ 1.13
         unsubscribeListener = powerSyncClient.powerSyncDb.registerListener({
           initialized: () => {
-            console.log("📱 PowerSync database initialized");
+            if (process.env.NODE_ENV !== 'production') console.log("📱 PowerSync database initialized");
           },
           statusChanged: (status) => {
             if (!mounted) return;
 
-            console.log("🔄 Status changed:", {
+            if (process.env.NODE_ENV !== 'production') console.log("🔄 Status changed:", {
               connected: status.connected,
               dataFlowStatus: status.dataFlowStatus,
             });
@@ -104,7 +104,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
 
         if (mounted) {
           setIsReady(true);
-          console.log("✅ PowerSync ready for use");
+          if (process.env.NODE_ENV !== 'production') console.log("✅ PowerSync ready for use");
         }
       } catch (err) {
         console.error("❌ PowerSync initialization error:", err);
@@ -120,7 +120,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     return () => {
       mounted = false;
       if (unsubscribeListener) {
-        console.log("🧹 Cleaning up PowerSync status listener");
+        if (process.env.NODE_ENV !== 'production') console.log("🧹 Cleaning up PowerSync status listener");
         unsubscribeListener();
       }
     };
@@ -138,12 +138,12 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     let isReconnecting = false;
 
     const handleOnline = async () => {
-      console.log("🌐 Network is back online");
+      if (process.env.NODE_ENV !== 'production') console.log("🌐 Network is back online");
 
       // Check if PowerSync is disconnected
       if (!powerSyncClient.powerSyncDb.connected && !isReconnecting) {
         isReconnecting = true;
-        console.log("🔄 Attempting automatic reconnection...");
+        if (process.env.NODE_ENV !== 'production') console.log("🔄 Attempting automatic reconnection...");
 
         // Wait a bit for network to stabilize
         reconnectTimeout = setTimeout(async () => {
@@ -155,7 +155,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
               powerSyncClient.supabaseConnector
             );
 
-            console.log("✅ Automatic reconnection successful");
+            if (process.env.NODE_ENV !== 'production') console.log("✅ Automatic reconnection successful");
           } catch (err) {
             console.error("❌ Automatic reconnection failed:", err);
             setError(err as Error);
@@ -173,7 +173,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     };
 
     const handleOffline = () => {
-      console.log("📡 Network went offline");
+      if (process.env.NODE_ENV !== 'production') console.log("📡 Network went offline");
       // Clear any pending reconnection attempts
       if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
@@ -191,7 +191,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
         !powerSyncClient.powerSyncDb.connected &&
         !isReconnecting
       ) {
-        console.log(
+        if (process.env.NODE_ENV !== 'production') console.log(
           "🔍 Detected online but not connected, attempting reconnect..."
         );
         handleOnline();
@@ -217,12 +217,12 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
 
     // Check if already connected
     if (powerSyncClient.powerSyncDb.connected) {
-      console.log("ℹ️ Already connected to PowerSync");
+      if (process.env.NODE_ENV !== 'production') console.log("ℹ️ Already connected to PowerSync");
       return;
     }
 
     try {
-      console.log("🔗 Connecting to PowerSync...");
+      if (process.env.NODE_ENV !== 'production') console.log("🔗 Connecting to PowerSync...");
       setIsConnecting(true);
       setError(null);
 
@@ -230,7 +230,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
         powerSyncClient.supabaseConnector
       );
 
-      console.log("✅ Connect initiated - waiting for status update");
+      if (process.env.NODE_ENV !== 'production') console.log("✅ Connect initiated - waiting for status update");
 
       // Fallback timeout in case status listener doesn't fire
       setTimeout(() => {
@@ -243,7 +243,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
 
       // Retry logic
       if (retries > 0) {
-        console.log(`🔄 Retrying connection... (${retries} attempts left)`);
+        if (process.env.NODE_ENV !== 'production') console.log(`🔄 Retrying connection... (${retries} attempts left)`);
         await new Promise((resolve) => setTimeout(resolve, 2000)); // Wait 2 seconds
         return connect(retries - 1);
       } else {
@@ -262,12 +262,12 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     }
 
     try {
-      console.log("🔌 Disconnecting from PowerSync...");
+      if (process.env.NODE_ENV !== 'production') console.log("🔌 Disconnecting from PowerSync...");
       setIsConnecting(true);
 
       await powerSyncClient.powerSyncDb.disconnect();
 
-      console.log("✅ Disconnected successfully");
+      if (process.env.NODE_ENV !== 'production') console.log("✅ Disconnected successfully");
       setIsConnecting(false);
       setIsConnected(false);
     } catch (err) {
@@ -285,29 +285,29 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     }
 
     try {
-      console.log("🔄 Attempting to reconnect PowerSync...");
+      if (process.env.NODE_ENV !== 'production') console.log("🔄 Attempting to reconnect PowerSync...");
       setIsConnecting(true);
       setError(null);
 
       // Disconnect first if already connected
       if (powerSyncClient.powerSyncDb.connected) {
-        console.log("🔌 Disconnecting existing connection...");
+        if (process.env.NODE_ENV !== 'production') console.log("🔌 Disconnecting existing connection...");
         await powerSyncClient.powerSyncDb.disconnect();
         // Wait a bit for clean disconnect
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
 
       // Reinitialize the database if needed
-      console.log("�  Reinitializing PowerSync database...");
+      if (process.env.NODE_ENV !== 'production') console.log("�  Reinitializing PowerSync database...");
       await powerSyncClient.powerSyncDb.init();
 
       // Now reconnect
-      console.log("🔗 Connecting to PowerSync...");
+      if (process.env.NODE_ENV !== 'production') console.log("🔗 Connecting to PowerSync...");
       await powerSyncClient.powerSyncDb.connect(
         powerSyncClient.supabaseConnector
       );
 
-      console.log("✅ Reconnect initiated - waiting for status update");
+      if (process.env.NODE_ENV !== 'production') console.log("✅ Reconnect initiated - waiting for status update");
       // Note: isConnecting will be set to false by the statusChanged listener
     } catch (err) {
       console.error("❌ Reconnection failed:", err);
@@ -324,11 +324,11 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
     }
 
     try {
-      console.log("🗑️ Clearing local database...");
+      if (process.env.NODE_ENV !== 'production') console.log("🗑️ Clearing local database...");
 
       // Disconnect if connected
       if (powerSyncClient.powerSyncDb.connected) {
-        console.log("🔌 Disconnecting before clear...");
+        if (process.env.NODE_ENV !== 'production') console.log("🔌 Disconnecting before clear...");
         await powerSyncClient.powerSyncDb.disconnect();
         // Wait for clean disconnect
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -337,7 +337,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
       // Clear database but don't close - just clear the data
       await powerSyncClient.powerSyncDb.disconnectAndClear();
 
-      console.log("✅ Database cleared successfully");
+      if (process.env.NODE_ENV !== 'production') console.log("✅ Database cleared successfully");
     } catch (err) {
       console.error("❌ Failed to clear database:", err);
       throw err;
@@ -353,7 +353,7 @@ export function PowerSyncProvider({ children }: PropsWithChildren) {
         const checkSync = () => {
           // Check if connected and has synced at least once
           if (syncStatus.connected && syncStatus.lastSyncedAt) {
-            console.log("✅ Sync completed successfully");
+            if (process.env.NODE_ENV !== 'production') console.log("✅ Sync completed successfully");
             resolve(true);
           } else if (Date.now() - startTime > timeoutMs) {
             console.warn("⚠️ Sync timeout reached");
@@ -458,10 +458,10 @@ export function useConnectionStatus(
   useEffect(() => {
     if (isConnected !== previousStatus) {
       if (isConnected && onOnline) {
-        console.log("🟢 App is now ONLINE");
+        if (process.env.NODE_ENV !== 'production') console.log("🟢 App is now ONLINE");
         onOnline();
       } else if (!isConnected && onOffline) {
-        console.log("🔴 App is now OFFLINE");
+        if (process.env.NODE_ENV !== 'production') console.log("🔴 App is now OFFLINE");
         onOffline();
       }
       setPreviousStatus(isConnected);

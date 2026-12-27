@@ -77,6 +77,7 @@ export default function XStockPage() {
   const [writtenOrderRetained, setWrittenOrderRetained] = useState(true);
   const [form, setForm] = useState<XForm>(initialForm);
   const [saving, setSaving] = useState(false);
+  const [showForm, setShowForm] = useState(false);
 
   const drugNames = useMemo(
     () => Array.from(new Set(registers.xEntries.map((e) => e.drug_name))),
@@ -182,7 +183,12 @@ export default function XStockPage() {
           <Button variant="outline" onClick={() => router.push("/print?type=x")}>
             <Printer className="mr-2 h-4 w-4" /> {t("xPrintPages")}
           </Button>
-          <Button onClick={() => document.getElementById("xEntryForm")?.scrollIntoView({ behavior: "smooth" })}>
+          <Button
+            onClick={() => {
+              setShowForm(true);
+              setTimeout(() => document.getElementById("xEntryForm")?.scrollIntoView({ behavior: "smooth" }), 50);
+            }}
+          >
             <PlusCircle className="mr-2 h-4 w-4" /> {t("xAddEntry")}
           </Button>
         </div>
@@ -301,15 +307,25 @@ export default function XStockPage() {
         </div>
       </Card>
 
+      {(showForm || drugNames.length === 0) && (
       <Card id="xEntryForm" className="mt-4">
         <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            <PlusCircle className="h-5 w-5 text-primary" />
-            {t("xFormTitle")} <Badge variant="outline">Rule 65(21)(b)</Badge>
-          </CardTitle>
-          <CardDescription>
-            Record purchases under Received and sales under Supplied. Selling more than available stock is blocked automatically.
-          </CardDescription>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                <PlusCircle className="h-5 w-5 text-primary" />
+                {t("xFormTitle")} <Badge variant="outline">Rule 65(21)(b)</Badge>
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Record purchases under Received and sales under Supplied. Selling more than available stock is blocked automatically.
+              </CardDescription>
+            </div>
+            {drugNames.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>
+                Hide
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex w-full overflow-hidden rounded-lg border sm:max-w-md">
@@ -541,6 +557,7 @@ export default function XStockPage() {
           </Button>
         </CardContent>
       </Card>
+      )}
     </main>
   );
 }

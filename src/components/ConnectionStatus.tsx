@@ -19,7 +19,7 @@ export default function ConnectionStatus() {
   const status = powerSyncDb?.currentStatus;
 
   const refreshConnection = async () => {
-    console.log("🔄 Refreshing connection...", syncStatus);
+    if (process.env.NODE_ENV !== 'production') console.log("🔄 Refreshing connection...", syncStatus);
     await reconnect();
   };
 

@@ -72,6 +72,27 @@ function storageKey(pharmacyId?: string) {
   return `deeph1x-custom-registers-${pharmacyId || "default"}`;
 }
 
+function trashKey(pharmacyId?: string) {
+  return `deeph1x-custom-registers-trash-${pharmacyId || "default"}`;
+}
+
+export interface DeletedCustomEntry {
+  registerId: string;
+  entry: CustomRegisterEntry;
+}
+
+function safeLoadTrash(key: string): DeletedCustomEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as DeletedCustomEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function safeLoad(key: string): CustomRegister[] {
   if (typeof window === "undefined") return [];
   try {
@@ -86,11 +107,14 @@ function safeLoad(key: string): CustomRegister[] {
 
 export function useCustomRegisters(pharmacyId?: string) {
   const key = storageKey(pharmacyId);
+  const tKey = trashKey(pharmacyId);
   const [registers, setRegisters] = useState<CustomRegister[]>([]);
+  const [deletedEntries, setDeletedEntries] = useState<DeletedCustomEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setRegisters(safeLoad(key));
+    setDeletedEntries(safeLoadTrash(tKey));
     setLoaded(true);
     if (!isDirectSupabaseMode() || !pharmacyId) return;
     let cancelled = false;
@@ -139,7 +163,7 @@ export function useCustomRegisters(pharmacyId?: string) {
     return () => {
       cancelled = true;
     };
-  }, [key, pharmacyId]);
+  }, [key, tKey, pharmacyId]);
 
   const persist = useCallback(
     (next: CustomRegister[]) => {
@@ -151,6 +175,19 @@ export function useCustomRegisters(pharmacyId?: string) {
       }
     },
     [key]
+  );
+
+  const persistTrash = useCallback(
+    (next: DeletedCustomEntry[]) => {
+      const capped = next.slice(0, 30);
+      setDeletedEntries(capped);
+      try {
+        window.localStorage.setItem(tKey, JSON.stringify(capped));
+      } catch {
+        /* localStorage full or unavailable */
+      }
+    },
+    [tKey]
   );
 
   const createRegister = useCallback(
@@ -278,13 +315,17 @@ export function useCustomRegisters(pharmacyId?: string) {
   );
 
   const deleteEntry = useCallback(
-    (registerId: string, entryId: string) => {
-      const next = registers.map((book) =>
-        book.id === registerId
-          ? { ...book, entries: book.entries.filter((e) => e.id !== entryId) }
-          : book
+    (registerId: string, entryId: string): CustomRegisterEntry | undefined => {
+      const book = registers.find((b) => b.id === registerId);
+      const removed = book?.entries.find((e) => e.id === entryId);
+      if (!removed) return undefined;
+      const next = registers.map((b) =>
+        b.id === registerId
+          ? { ...b, entries: b.entries.filter((e) => e.id !== entryId) }
+          : b
       );
       persist(next);
+      persistTrash([{ registerId, entry: removed }, ...deletedEntries.filter((d) => d.entry.id !== entryId)]);
       if (isDirectSupabaseMode() && pharmacyId) {
         const client = getSupabaseBrowserClient();
         void client
@@ -293,8 +334,40 @@ export function useCustomRegisters(pharmacyId?: string) {
           .eq("id", entryId)
           .eq("pharmacy_id", pharmacyId);
       }
+      return removed;
     },
-    [persist, registers, pharmacyId]
+    [persist, persistTrash, registers, deletedEntries, pharmacyId]
+  );
+
+  const restoreEntry = useCallback(
+    (entryId: string): CustomRegisterEntry | undefined => {
+      const hit = deletedEntries.find((d) => d.entry.id === entryId);
+      if (!hit) return undefined;
+      persistTrash(deletedEntries.filter((d) => d.entry.id !== entryId));
+      const next = registers.map((b) =>
+        b.id === hit.registerId
+          ? {
+              ...b,
+              entries: [...b.entries.filter((e) => e.id !== entryId), hit.entry].sort((a, b) => a.serial - b.serial),
+            }
+          : b
+      );
+      persist(next);
+      if (isDirectSupabaseMode() && pharmacyId) {
+        const client = getSupabaseBrowserClient();
+        void client.from("custom_register_entries").upsert({
+          id: hit.entry.id,
+          register_id: hit.registerId,
+          pharmacy_id: pharmacyId,
+          serial: hit.entry.serial,
+          entry_date: hit.entry.date,
+          values: hit.entry.values,
+          created_at: hit.entry.created_at,
+        });
+      }
+      return hit.entry;
+    },
+    [persist, persistTrash, registers, deletedEntries, pharmacyId]
   );
 
   const addColumn = useCallback(
@@ -368,12 +441,14 @@ export function useCustomRegisters(pharmacyId?: string) {
 
   return {
     registers,
+    deletedEntries,
     loaded,
     createRegister,
     deleteRegister,
     addEntry,
     updateEntry,
     deleteEntry,
+    restoreEntry,
     addColumn,
     updateColumn,
     removeColumn,

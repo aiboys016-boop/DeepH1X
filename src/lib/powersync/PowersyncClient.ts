@@ -26,12 +26,12 @@ export class PowerSyncClient {
       return;
     }
 
-    console.log("🔧 Creating PowerSync instance...");
+    if (process.env.NODE_ENV !== 'production') console.log("🔧 Creating PowerSync instance...");
 
     // SharedWorker enables multi-tab sync; not available on all mobile browsers
     const supportsSharedWorker = typeof SharedWorker !== "undefined";
     if (!supportsSharedWorker) {
-      console.log("📱 SharedWorker unavailable — disabling multi-tab support");
+      if (process.env.NODE_ENV !== 'production') console.log("📱 SharedWorker unavailable — disabling multi-tab support");
     }
 
     /**
@@ -93,7 +93,7 @@ export class PowerSyncClient {
     }
 
     if (this.isInitialized) {
-      console.log("✅ PowerSync already initialized");
+      if (process.env.NODE_ENV !== 'production') console.log("✅ PowerSync already initialized");
       return;
     }
 
@@ -103,7 +103,7 @@ export class PowerSyncClient {
     }
 
     try {
-      console.log("🔄 Initializing PowerSync database...");
+      if (process.env.NODE_ENV !== 'production') console.log("🔄 Initializing PowerSync database...");
       await this.powerSyncDb.init();
 
       // Offline-first: local SQLite DB works with or without a sync server.
@@ -111,10 +111,10 @@ export class PowerSyncClient {
       // stay in local mode so billing never blocks on the network.
       const hasSyncServer = hasPowerSyncServer();
       if (hasSyncServer) {
-        console.log("🔄 Connecting to PowerSync backend...");
+        if (process.env.NODE_ENV !== 'production') console.log("🔄 Connecting to PowerSync backend...");
         try {
           await this.powerSyncDb.connect(this.supabaseConnector);
-          console.log("✅ PowerSync fully initialized and syncing");
+          if (process.env.NODE_ENV !== 'production') console.log("✅ PowerSync fully initialized and syncing");
         } catch (syncError) {
           console.warn(
             "⚠️ PowerSync sync unavailable — continuing OFFLINE (local DB only):",
@@ -122,7 +122,7 @@ export class PowerSyncClient {
           );
         }
       } else {
-        console.log(
+        if (process.env.NODE_ENV !== 'production') console.log(
           "📴 No NEXT_PUBLIC_POWERSYNC_URL — direct cloud or local mode."
         );
       }
@@ -150,14 +150,14 @@ export class PowerSyncClient {
     if (this.isInitialized) {
       await this.powerSyncDb.disconnectAndClear();
       this.isInitialized = false;
-      console.log("🔌 PowerSync disconnected");
+      if (process.env.NODE_ENV !== 'production') console.log("🔌 PowerSync disconnected");
     }
   }
 
   async clearDatabase(): Promise<void> {
     await this.powerSyncDb.disconnectAndClear();
     await this.powerSyncDb.close();
-    console.log("🗑️ Database cleared");
+    if (process.env.NODE_ENV !== 'production') console.log("🗑️ Database cleared");
   }
 
   get isConnected(): boolean {

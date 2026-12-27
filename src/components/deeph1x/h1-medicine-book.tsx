@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, PackagePlus, PlusCircle, RotateCcw, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { localIsoDate } from "@/lib/local-date";
+import { useLanguage } from "@/lib/i18n";
 import {
   buildMedicineBooks,
   type H1PurchaseItem,
@@ -77,6 +78,7 @@ export default function H1MedicineBook({
   onRestorePurchase,
   onActiveBookChange,
 }: Props) {
+  const { t } = useLanguage();
   const router = useRouter();
   const books = useMemo(
     () => buildMedicineBooks(h1Entries, purchases, legacyOpening),
@@ -116,7 +118,7 @@ export default function H1MedicineBook({
                 toast.success(`Restored +${removed.qty_added} ${removed.unit}`);
               }}
             >
-              Undo
+              {t("sbUndo")}
             </button>
           )}
         </div>
@@ -265,7 +267,7 @@ export default function H1MedicineBook({
             className="h-8 rounded-full border-dashed border-teal-500 text-teal-700 hover:bg-teal-50"
             onClick={() => openAddPurchase(undefined, true)}
           >
-            <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> New Medicine Page
+            <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> {t("sbNewMedicine")}
           </Button>
         )}
       </div>
@@ -277,15 +279,15 @@ export default function H1MedicineBook({
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-bold text-slate-900">
                 {showNewMed
-                  ? "Open New Medicine Page (Purchase / Opening Stock)"
-                  : `Add Purchase / Stock to ${pDrug || activeBook?.drug_name}`}
+                  ? t("sbFormNewTitle")
+                  : `${t("sbFormAddTitle")} ${pDrug || activeBook?.drug_name}`}
               </p>
               <button
                 type="button"
                 className="text-xs font-medium text-slate-500 hover:text-slate-800"
                 onClick={() => setShowPurchaseForm(false)}
               >
-                Cancel
+                {t("sbCancel")}
               </button>
             </div>
 
@@ -388,7 +390,7 @@ export default function H1MedicineBook({
                   />
                 </div>
                 <Button type="submit" size="sm" className="h-9 shrink-0">
-                  Save Stock
+                  {t("sbSaveStock")}
                 </Button>
               </div>
             </div>
@@ -400,16 +402,16 @@ export default function H1MedicineBook({
       {!activeBook && (
         <Card className="border-slate-300 bg-[#FFFDF7] p-10 text-center">
           <BookOpen className="mx-auto mb-3 h-10 w-10 text-teal-700/70" />
-          <h3 className="text-base font-bold text-slate-900">No medicine pages yet</h3>
+          <h3 className="text-base font-bold text-slate-900">{t("sbEmptyTitle")}</h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
-            Start a page for your first medicine (like <strong>Cefixime</strong>) with opening purchase stock — every sale automatically updates <strong>Old Qty → Final Stock</strong>.
+            {t("sbEmptyDesc")}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <Button onClick={() => openAddPurchase(undefined, true)}>
-              <PackagePlus className="mr-2 h-4 w-4" /> Start Medicine Page
+              <PackagePlus className="mr-2 h-4 w-4" /> {t("sbStartPage")}
             </Button>
             <Button variant="outline" onClick={() => router.push("/entry")}>
-              <PlusCircle className="mr-2 h-4 w-4" /> New H1 Sale
+              <PlusCircle className="mr-2 h-4 w-4" /> {t("sbAddSale")}
             </Button>
           </div>
         </Card>
@@ -430,13 +432,13 @@ export default function H1MedicineBook({
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
                   <span>
-                    In: <strong className="font-mono text-slate-900">{activeBook.total_added}</strong>
+                    {t("sbIn")}: <strong className="font-mono text-slate-900">{activeBook.total_added}</strong>
                   </span>
                   <span>
-                    Sold: <strong className="font-mono text-slate-900">{activeBook.total_sold}</strong>
+                    {t("sbSold")}: <strong className="font-mono text-slate-900">{activeBook.total_sold}</strong>
                   </span>
                   <span>
-                    Left:{" "}
+                    {t("sbLeft")}:{" "}
                     <strong
                       className={`font-mono ${
                         !activeBook.has_stock_record
@@ -463,10 +465,10 @@ export default function H1MedicineBook({
                     className="bg-white"
                     onClick={() => openAddPurchase(activeBook, false)}
                   >
-                    <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> Add Stock
+                    <PackagePlus className="mr-1.5 h-3.5 w-3.5" /> {t("sbAddStock")}
                   </Button>
                   <Button type="button" size="sm" onClick={() => goAddSale(activeBook)}>
-                    <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Add Sale
+                    <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> {t("sbAddSale")}
                   </Button>
                 </div>
               )}
@@ -474,14 +476,14 @@ export default function H1MedicineBook({
 
             {!activeBook.has_stock_record && (
               <p className="mt-2.5 text-xs text-amber-800">
-                Add opening stock to start auto balance (Old → New Qty).{" "}
+                {t("sbOpeningHint")}{" "}
                 {canWrite && (
                   <button
                     type="button"
                     className="font-semibold underline underline-offset-2 hover:text-amber-950"
                     onClick={() => openAddPurchase(activeBook, false)}
                   >
-                    Add now
+                    {t("sbAddNow")}
                   </button>
                 )}
               </p>
@@ -572,28 +574,28 @@ export default function H1MedicineBook({
               <TableHeader>
                 <TableRow className="border-b-2 border-slate-700 bg-[#FAF6EC] hover:bg-[#FAF6EC]">
                   <TableHead className="w-[6%] border-r border-double border-r-rose-500/70 px-2 py-2.5 text-center font-bold text-slate-900">
-                    S. No
+                    {t("sbColSNo")}
                   </TableHead>
                   <TableHead className="w-[21%] border-r border-slate-300 px-2.5 py-2.5 font-bold text-slate-900">
-                    Patient / Purchase
+                    {t("sbColPatientPurchase")}
                   </TableHead>
                   <TableHead className="w-[12%] border-r border-slate-300 px-2 py-2.5 font-bold text-slate-900">
-                    Batch No
+                    {t("sbColBatch")}
                   </TableHead>
                   <TableHead className="w-[18%] border-r border-slate-300 px-2.5 py-2.5 font-bold text-slate-900">
-                    Doctor Name
+                    {t("sbColDoctor")}
                   </TableHead>
                   <TableHead className="w-[10%] border-r border-slate-300 px-2 py-2.5 text-right font-bold text-slate-900">
-                    Sold
+                    {t("sbSold")}
                   </TableHead>
                   <TableHead className="w-[12%] border-r border-slate-300 px-2 py-2.5 text-right font-bold text-slate-900">
-                    Old Qty
+                    {t("sbColOldQty")}
                   </TableHead>
                   <TableHead className="w-[11%] border-r border-slate-300 px-2 py-2.5 text-right font-bold text-slate-900">
-                    New Qty
+                    {t("sbColNewQty")}
                   </TableHead>
                   <TableHead className="w-[10%] px-2 py-2.5 font-bold text-slate-900">
-                    Bill / Other
+                    {t("sbColBill")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -713,14 +715,14 @@ export default function H1MedicineBook({
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-slate-700">
-              Recently deleted stock ({deletedPurchases.length})
+              {t("sbDeletedTitle")} ({deletedPurchases.length})
             </span>
             <button
               type="button"
               className="font-semibold text-teal-700 hover:underline"
               onClick={() => setShowTrash((v) => !v)}
             >
-              {showTrash ? "Hide" : "Restore"}
+              {showTrash ? t("sbHide") : t("sbRestore")}
             </button>
           </div>
           {showTrash && (
@@ -747,7 +749,7 @@ export default function H1MedicineBook({
                       toast.success(`Restored +${item.qty_added} ${item.unit} to ${item.drug_name}`);
                     }}
                   >
-                    <RotateCcw className="mr-1 h-3 w-3" /> Restore
+                    <RotateCcw className="mr-1 h-3 w-3" /> {t("sbRestore")}
                   </Button>
                 </li>
               ))}

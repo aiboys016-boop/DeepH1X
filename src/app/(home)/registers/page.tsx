@@ -76,6 +76,31 @@ export default function CustomRegistersPage() {
   const [showColManager, setShowColManager] = useState(false);
   const [newColName, setNewColName] = useState("");
   const [newColType, setNewColType] = useState<CustomColumnType>("text");
+  const [showTrash, setShowTrash] = useState(false);
+
+  const handleDeleteEntry = (registerId: string, entryId: string) => {
+    const removed = store.deleteEntry(registerId, entryId);
+    if (!removed) return;
+    toast(
+      (tObj) => (
+        <div className="flex items-center gap-3 text-sm">
+          <span>Removed entry #{removed.serial}</span>
+          <button
+            type="button"
+            className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700"
+            onClick={() => {
+              store.restoreEntry(removed.id);
+              toast.dismiss(tObj.id);
+              toast.success(`Restored entry #${removed.serial}`);
+            }}
+          >
+            {t("sbUndo")}
+          </button>
+        </div>
+      ),
+      { duration: 6000 }
+    );
+  };
 
   const activeBook: CustomRegister | null = useMemo(
     () => store.registers.find((r) => r.id === activeId) ?? null,
@@ -546,7 +571,7 @@ export default function CustomRegistersPage() {
                       size="sm"
                       variant="ghost"
                       className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                      onClick={() => store.deleteEntry(activeBook.id, entry.id)}
+                      onClick={() => handleDeleteEntry(activeBook.id, entry.id)}
                     >
                       <Trash2 className="mr-1 h-3 w-3" /> Delete
                     </Button>
@@ -720,7 +745,7 @@ export default function CustomRegistersPage() {
                                 <button
                                   type="button"
                                   aria-label="Delete entry"
-                                  onClick={() => store.deleteEntry(activeBook.id, entry.id)}
+                                  onClick={() => handleDeleteEntry(activeBook.id, entry.id)}
                                   className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-destructive"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -778,6 +803,50 @@ export default function CustomRegistersPage() {
                 <span className="font-mono">{fmtINDate(localIsoDate())}</span>
               </div>
             </Card>
+
+            {canWrite && !pdfViewOpen && (() => {
+              const trashed = store.deletedEntries.filter((d) => d.registerId === activeBook.id);
+              if (trashed.length === 0) return null;
+              return (
+                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs print:hidden">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-700">
+                      Recently deleted ({trashed.length})
+                    </span>
+                    <button
+                      type="button"
+                      className="font-semibold text-teal-700 hover:underline"
+                      onClick={() => setShowTrash((v) => !v)}
+                    >
+                      {showTrash ? t("sbHide") : t("sbRestore")}
+                    </button>
+                  </div>
+                  {showTrash && (
+                    <ul className="mt-2 divide-y divide-slate-200">
+                      {trashed.map(({ entry }) => (
+                        <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <span className="font-mono text-slate-700">
+                            #{entry.serial} · {fmtINDate(entry.date)}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 bg-white text-xs"
+                            onClick={() => {
+                              store.restoreEntry(entry.id);
+                              toast.success(`Restored entry #${entry.serial}`);
+                            }}
+                          >
+                            {t("sbRestore")}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </main>

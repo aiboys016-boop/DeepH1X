@@ -38,7 +38,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       return null;
     }
 
-    console.log('✅ PowerSync session active');
+    if (process.env.NODE_ENV !== 'production') console.log('✅ PowerSync session active');
 
     return {
       endpoint,
@@ -93,7 +93,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       }
 
       await transaction.complete();
-      console.log('✅ Local changes synced to Supabase');
+      if (process.env.NODE_ENV !== 'production') console.log('✅ Local changes synced to Supabase');
     } catch (ex) {
       const code = (ex as { code?: unknown } | null)?.code;
       console.debug('⚠️ Upload error:', ex);

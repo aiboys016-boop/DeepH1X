@@ -139,7 +139,7 @@ export default function RegisterPage() {
             }}
           >
             <Printer className="mr-2 h-4 w-4" />
-            {viewMode === "book" ? "Print" : t("printRegister")}
+            {viewMode === "book" ? t("sbPrint") : t("printRegister")}
           </Button>
         </div>
       </div>
@@ -168,7 +168,7 @@ export default function RegisterPage() {
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              Stock Book
+              {t("sbTabBook")}
             </button>
             <button
               type="button"
@@ -179,13 +179,11 @@ export default function RegisterPage() {
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              Legal (Rule 65)
+              {t("sbTabLegal")}
             </button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {viewMode === "book"
-            ? "One page per medicine · Auto Old → New Qty"
-            : "Official Rule 65(3)(1) format with Sign."}
+          {viewMode === "book" ? t("sbBookHint") : t("sbLegalHint")}
         </p>
       </div>
 
