@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FREE_TRIAL_PLAN, TRIAL_DAYS } from "@/lib/trial";
 
 const FEATURES = [
   {
@@ -99,7 +100,7 @@ export default function LandingPage() {
             </Button>
             <Button asChild size="sm">
               <Link href="/register">
-                Start Free
+                Start {TRIAL_DAYS}-Day Trial
                 <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -125,7 +126,7 @@ export default function LandingPage() {
             <div className="flex flex-wrap gap-3 pt-1">
               <Button asChild size="lg">
                 <Link href="/register">
-                  Create Free Account
+                  Start {TRIAL_DAYS}-Day Free Trial
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
@@ -144,7 +145,7 @@ export default function LandingPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
-                Free pilot plan
+                {TRIAL_DAYS}-day free trial · No card needed
               </span>
             </div>
           </div>
@@ -240,64 +241,43 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing preview (subscriptions managed later by owner) */}
+      {/* Single focused 7-Day Free Trial (paid plans parked in docs/FUTURE_PRICING_PLANS.md) */}
       <section id="pricing" className="mx-auto max-w-6xl px-4 py-14 md:px-6 md:py-20">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Simple plans</h2>
+        <div className="mx-auto max-w-xl text-center">
+          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+            Start with a {TRIAL_DAYS}-day free trial
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground md:text-base">
-            Start free during the pilot. Paid plans and billing controls will launch later.
+            Try every Schedule H1 &amp; X feature free for {TRIAL_DAYS} days. No card required — paid plans will launch later.
           </p>
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          <div className="flex flex-col rounded-xl border-2 border-primary bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold">Pilot</h3>
-              <Badge>Available now</Badge>
-            </div>
-            <p className="mt-3 text-3xl font-extrabold">₹0<span className="text-sm font-medium text-muted-foreground"> / month</span></p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Schedule H1 register (51 drugs)</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Schedule X stock ledger (16 drugs)</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Instant A4 PDF &amp; print register</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-teal-600" /> Inspection Check &amp; EN / हिंदी mode</li>
-            </ul>
-            <Button asChild className="mt-6 w-full">
-              <Link href="/register">Start Free</Link>
-            </Button>
+        <div className="mx-auto mt-8 max-w-lg rounded-2xl border-2 border-primary bg-card p-6 shadow-sm sm:p-8">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-lg font-bold">{FREE_TRIAL_PLAN.name}</h3>
+            <Badge>{FREE_TRIAL_PLAN.badge}</Badge>
           </div>
-
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold">Pro Store</h3>
-              <Badge variant="outline">Coming soon</Badge>
-            </div>
-            <p className="mt-3 text-3xl font-extrabold text-muted-foreground">TBD</p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Everything in Pilot</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Multi-counter real-time sync</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Extended photo archive &amp; backups</li>
-            </ul>
-            <Button variant="outline" className="mt-6 w-full" disabled>
-              Coming soon
-            </Button>
-          </div>
-
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-bold">Multi-Store</h3>
-              <Badge variant="outline">Coming soon</Badge>
-            </div>
-            <p className="mt-3 text-3xl font-extrabold text-muted-foreground">TBD</p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Multiple branches under one owner</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Staff role management across stores</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-slate-400" /> Priority onboarding &amp; support</li>
-            </ul>
-            <Button variant="outline" className="mt-6 w-full" disabled>
-              Coming soon
-            </Button>
-          </div>
+          <p className="mt-3 text-4xl font-extrabold">
+            {FREE_TRIAL_PLAN.price}
+            <span className="text-sm font-medium text-muted-foreground"> {FREE_TRIAL_PLAN.cadence}</span>
+          </p>
+          <ul className="mt-6 grid gap-2.5 text-sm text-muted-foreground sm:grid-cols-2">
+            {FREE_TRIAL_PLAN.features.map((feat) => (
+              <li key={feat.en} className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
+                <span>{feat.en}</span>
+              </li>
+            ))}
+          </ul>
+          <Button asChild size="lg" className="mt-7 w-full">
+            <Link href="/register">
+              {FREE_TRIAL_PLAN.cta}
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+          <p className="mt-3 text-center text-xs text-muted-foreground">
+            Your saved registers stay safe and printable even after the trial (Rule 65 retention).
+          </p>
         </div>
       </section>
 

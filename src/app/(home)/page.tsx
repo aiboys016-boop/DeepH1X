@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import TrialBanner from "@/components/deeph1x/trial-banner";
 
 export default function DashboardPage() {
   const { currentPharmacy, role, loading: authLoading, refresh: refreshAuth } = useAuth();
@@ -112,6 +113,9 @@ export default function DashboardPage() {
           {currentPharmacy?.license_number ? ` · ${currentPharmacy.license_number}` : ""}
         </p>
       </div>
+
+      {/* 7-day free trial status + Plans drawer */}
+      <TrialBanner pharmacy={currentPharmacy} />
 
       {/* 10-second first-run setup — disappears once licence number is saved */}
       {needsSetup && (

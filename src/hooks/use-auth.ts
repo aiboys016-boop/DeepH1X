@@ -17,6 +17,9 @@ export interface CurrentPharmacy {
   name: string;
   license_number: string | null;
   city: string | null;
+  subscription_plan?: string | null;
+  subscription_expires_at?: string | null;
+  created_at?: string | null;
 }
 
 /**
@@ -65,12 +68,12 @@ export default function useAuth() {
         const { data: supaPharmacy } = targetPharmacyId
           ? await client
               .from("pharmacies")
-              .select("id, name, license_number, city, owner_id")
+              .select("id, name, license_number, city, owner_id, subscription_plan, subscription_expires_at, created_at")
               .eq("id", targetPharmacyId)
               .maybeSingle()
           : await client
               .from("pharmacies")
-              .select("id, name, license_number, city, owner_id")
+              .select("id, name, license_number, city, owner_id, subscription_plan, subscription_expires_at, created_at")
               .eq("owner_id", session.user.id)
               .limit(1)
               .maybeSingle();
@@ -81,6 +84,9 @@ export default function useAuth() {
             name: supaPharmacy.name ?? "My Pharmacy",
             license_number: supaPharmacy.license_number,
             city: supaPharmacy.city,
+            subscription_plan: supaPharmacy.subscription_plan,
+            subscription_expires_at: supaPharmacy.subscription_expires_at,
+            created_at: supaPharmacy.created_at,
           });
           setRole(
             resolveRole({
@@ -154,12 +160,12 @@ export default function useAuth() {
           const { data: supaPharmacy } = targetPharmacyId
             ? await client
                 .from("pharmacies")
-                .select("id, name, license_number, city, owner_id")
+                .select("id, name, license_number, city, owner_id, subscription_plan, subscription_expires_at, created_at")
                 .eq("id", targetPharmacyId)
                 .maybeSingle()
             : await client
                 .from("pharmacies")
-                .select("id, name, license_number, city, owner_id")
+                .select("id, name, license_number, city, owner_id, subscription_plan, subscription_expires_at, created_at")
                 .eq("owner_id", session.user.id)
                 .limit(1)
                 .maybeSingle();
@@ -170,6 +176,9 @@ export default function useAuth() {
               name: supaPharmacy.name ?? "My Pharmacy",
               license_number: supaPharmacy.license_number,
               city: supaPharmacy.city,
+              subscription_plan: supaPharmacy.subscription_plan,
+              subscription_expires_at: supaPharmacy.subscription_expires_at,
+              created_at: supaPharmacy.created_at,
             });
             setRole(
               resolveRole({
@@ -201,6 +210,9 @@ export default function useAuth() {
             name: pharmacy.name ?? "My Pharmacy",
             license_number: pharmacy.license_number,
             city: pharmacy.city,
+            subscription_plan: pharmacy.subscription_plan,
+            subscription_expires_at: pharmacy.subscription_expires_at,
+            created_at: pharmacy.created_at,
           });
 
           setRole(

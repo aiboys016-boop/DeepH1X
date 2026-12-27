@@ -141,7 +141,7 @@ export default function RegisterPage() {
       <CardHeader className="space-y-1.5">
         <CardTitle className="text-xl">Create pharmacy account</CardTitle>
         <CardDescription>
-          Register your store to start the H1 + X register. Pilot plan included.
+          Register your store to start a 7-day free trial of the H1 + X register. No card required.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -460,6 +460,22 @@ const DICT: Record<string, { en: string; hi: string }> = {
   sbColNewQty: { en: "New Qty", hi: "नया स्टॉक" },
   sbColBill: { en: "Bill / Other", hi: "बिल / अन्य" },
   sbPrint: { en: "Print", hi: "प्रिंट" },
+
+  // 7-day free trial & starter plans preview
+  trialTitle: { en: "7-Day Free Trial", hi: "7 दिन का फ़्री ट्रायल" },
+  trialDaysLeft: { en: "days left", hi: "दिन बाकी" },
+  trialDayLeft: { en: "day left", hi: "दिन बाकी" },
+  trialEndsPrefix: { en: "Ends", hi: "समाप्ति" },
+  trialDesc: {
+    en: "Full access to Schedule H1, Schedule X, Stock Book PDF & EN/हिंदी mode during your trial.",
+    hi: "ट्रायल के दौरान अनुसूची H1, अनुसूची X, स्टॉक बुक PDF और अंग्रेज़ी/हिंदी मोड का पूरा उपयोग करें।",
+  },
+  trialExpiredTitle: { en: "7-Day Free Trial Ended", hi: "7 दिन का फ़्री ट्रायल समाप्त हुआ" },
+  trialExpiredDesc: {
+    en: "Your saved H1 & X registers stay safe and printable (Rule 65 retention). Paid plans launch soon.",
+    hi: "आपके सहेजे गए H1 और X रजिस्टर सुरक्षित व प्रिंट करने योग्य रहेंगे (नियम 65)। पेड प्लान जल्द लॉन्च होंगे।",
+  },
+  trialActivePlan: { en: "Active Plan", hi: "सक्रिय प्लान" },
 };
 
 interface LanguageContextValue {
