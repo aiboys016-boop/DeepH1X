@@ -55,7 +55,7 @@ export default function PrintPage() {
   const registers = useRegisters(currentPharmacy?.id);
   const h1Stock = useH1Stock(currentPharmacy?.id);
 
-  const [registerType, setRegisterType] = useState<PrintType>("h1");
+  const [registerType, setRegisterType] = useState<PrintType>("book");
   const canCustomizePdf = registerType === "book" || isOwner;
   const [selectedBookKey, setSelectedBookKey] = useState("");
   const [from, setFrom] = useState(() => monthStartIsoDate());
@@ -78,7 +78,7 @@ export default function PrintPage() {
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     const param = qs.get("type");
-    if (param === "x" || param === "book") setRegisterType(param);
+    if (param === "x" || param === "book" || param === "h1") setRegisterType(param);
     const drug = qs.get("drug");
     if (drug) setSelectedBookKey(drug.trim().toLowerCase().replace(/\s+/g, " "));
   }, []);
@@ -170,7 +170,7 @@ export default function PrintPage() {
   const resolvedRetention = (canCustomizePdf ? customRetentionText.trim() : "") || defaultRetention;
   const effRuleCitations = registerType === "book" ? showRuleCitations : canCustomizePdf ? showRuleCitations : true;
   const effRetentionNote = registerType === "book" ? showRetentionNote : canCustomizePdf ? showRetentionNote : true;
-  const effSignatures = registerType === "book" ? showSignatures : canCustomizePdf ? showSignatures : true;
+  const effSignatures = registerType === "book" ? false : canCustomizePdf ? showSignatures : true;
 
   const pdfFileName =
     registerType === "h1"
@@ -209,9 +209,9 @@ export default function PrintPage() {
         <div className="grid w-full grid-cols-3 rounded-lg border bg-card p-1 sm:inline-flex sm:w-auto sm:shrink-0">
           {(
             [
+              { id: "book", label: t("sbTabBook") },
               { id: "h1", label: t("printTabH1") },
               { id: "x", label: t("printTabX") },
-              { id: "book", label: "Stock Book" },
             ] as Array<{ id: PrintType; label: string }>
           ).map((tab) => (
             <button
@@ -236,23 +236,39 @@ export default function PrintPage() {
           {/* Date filters or medicine selector */}
           <div className="flex flex-wrap items-end gap-2.5">
             {registerType === "book" ? (
-              <div className="w-full space-y-1 sm:w-64">
-                <Label htmlFor="print-med" className="text-xs text-muted-foreground">
-                  Medicine Page
+              <div className="w-full space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  {t("sbTabBook")} — 1 PDF per medicine (no mix-up)
                 </Label>
-                <select
-                  id="print-med"
-                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                  value={activeBook?.drug_key ?? ""}
-                  onChange={(e) => setSelectedBookKey(e.target.value)}
-                >
-                  {medicineBooks.length === 0 && <option value="">No medicines yet</option>}
-                  {medicineBooks.map((b) => (
-                    <option key={b.drug_key} value={b.drug_key}>
-                      {b.drug_name} ({b.rows.length} rows)
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap gap-1.5">
+                  {medicineBooks.length === 0 && (
+                    <span className="text-xs text-muted-foreground">No medicines yet</span>
+                  )}
+                  {medicineBooks.map((b) => {
+                    const active = activeBook?.drug_key === b.drug_key;
+                    return (
+                      <button
+                        key={b.drug_key}
+                        type="button"
+                        onClick={() => setSelectedBookKey(b.drug_key)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                          active
+                            ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                            : "border-slate-300 bg-background text-foreground hover:border-teal-400"
+                        }`}
+                      >
+                        <span>{b.drug_name}</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                            active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {b.rows.length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <>

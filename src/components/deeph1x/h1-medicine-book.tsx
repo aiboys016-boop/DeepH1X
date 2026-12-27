@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, PackagePlus, PlusCircle, RotateCcw, Trash2 } from "lucide-react";
+import { BookOpen, FileText, PackagePlus, PlusCircle, RotateCcw, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { localIsoDate } from "@/lib/local-date";
 import { useLanguage } from "@/lib/i18n";
@@ -428,6 +428,16 @@ export default function H1MedicineBook({
                   <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
                     {activeBook.drug_name}
                   </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(`/print?type=book&drug=${encodeURIComponent(activeBook.drug_key)}`)
+                    }
+                    title={`${activeBook.drug_name} PDF`}
+                    className="inline-flex items-center gap-1 rounded-md border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-50"
+                  >
+                    <FileText className="h-3 w-3" /> PDF
+                  </button>
                   <span className="font-mono text-[11px] text-slate-500">{monthLabel}</span>
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
