@@ -781,56 +781,49 @@ export default function PrintPage() {
               )}
 
               {registerType === "x" && (
-                <table className="mt-4 w-full border-collapse text-[11.5px]">
+                <table className="mt-4 w-full border-collapse text-[11px]">
                   <thead>
                     <tr className="bg-slate-100 text-slate-950">
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(i) " : ""}Date</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(ii) " : ""}Recd.</th>
-                      <th className="border border-slate-400 px-2 py-2 text-left font-bold">{effRuleCitations ? "(iii) " : ""}Drug &amp; Manufacturer</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(iv) " : ""}Supp.</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(v) " : ""}Balance</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(vi) " : ""}Batch / Lot</th>
-                      <th className="border border-slate-400 px-2 py-2 text-left font-bold">{effRuleCitations ? "(ii)/(vii) " : ""}Supplier / Patient</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(viii) " : ""}Rx / Order Ref.</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(ix) " : ""}Bill No. &amp; Date</th>
-                      <th className="border border-slate-400 px-2 py-2 text-center font-bold">{effRuleCitations ? "(x) " : ""}Sign.</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(i) " : ""}Date</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-left font-bold">{effRuleCitations ? "(ii) " : ""}Qty Recd. &amp; Supplier</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-left font-bold">{effRuleCitations ? "(iii) " : ""}Drug Name</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(iv) " : ""}Qty Supp.</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-left font-bold">{effRuleCitations ? "(v) " : ""}Manufacturer</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(vi) " : ""}Batch / Lot</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-left font-bold">{effRuleCitations ? "(vii) " : ""}Patient / Purchaser</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(viii) " : ""}Rx / Order Ref.</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(ix) " : ""}Bill No. &amp; Date</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold">{effRuleCitations ? "(x) " : ""}Sign.</th>
+                      <th className="border border-slate-400 px-1.5 py-2 text-center font-bold text-slate-600">Bal. (ref)</th>
                     </tr>
                   </thead>
                   <tbody>
                     {xLedger.length === 0 && (
                       <tr>
-                        <td colSpan={10} className="border border-slate-400 px-3 py-8 text-center text-slate-500">
+                        <td colSpan={11} className="border border-slate-400 px-3 py-8 text-center text-slate-500">
                           {t("printXNoEntries")}
                         </td>
                       </tr>
                     )}
                     {xLedger.map(({ row: r, balance }, idx) => (
                       <tr key={r.id} className={idx % 2 === 1 ? "bg-slate-50/70" : "bg-white"}>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono text-[11px] whitespace-nowrap">
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono text-[10.5px] whitespace-nowrap">
                           {fmtINDate(r.txn_date)}
                         </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono">
-                          {r.entry_type === "received" ? (r.qty_received ?? 0) : "—"}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-2 text-left align-top">
-                          <span className="font-semibold">{r.drug_name}</span>
-                          {r.manufacturer && (
-                            <span className="block text-[10px] text-slate-600">{r.manufacturer}</span>
-                          )}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono">
-                          {r.entry_type === "supplied" ? (r.qty_supplied ?? 0) : "—"}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono font-bold">
-                          {balance}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono text-[11px]">
-                          {r.batch_no ?? "—"}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-2 text-left align-top">
+                        <td className="border border-slate-400 px-1.5 py-2 text-left align-top">
                           {r.entry_type === "received" ? (
                             <>
-                              <span className="font-medium">{r.supplier_name ?? "—"}</span>
+                              <span className="font-mono font-bold">+{r.qty_received ?? 0}</span>
+                              {r.supplier_name && (
+                                <span className="block text-[10.5px] font-medium text-slate-900">
+                                  {r.supplier_name}
+                                </span>
+                              )}
+                              {r.supplier_address && (
+                                <span className="block text-[10px] text-slate-600">
+                                  {r.supplier_address}
+                                </span>
+                              )}
                               {r.supplier_licence_no && (
                                 <span className="block font-mono text-[10px] text-slate-600">
                                   Lic: {r.supplier_licence_no}
@@ -838,6 +831,23 @@ export default function PrintPage() {
                               )}
                             </>
                           ) : (
+                            <span className="block text-center text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-left align-top font-semibold">
+                          {r.drug_name}
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono">
+                          {r.entry_type === "supplied" ? (r.qty_supplied ?? 0) : "—"}
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-left align-top">
+                          {r.manufacturer ?? "—"}
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono text-[10.5px]">
+                          {r.batch_no ?? "—"}
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-left align-top">
+                          {r.entry_type === "supplied" ? (
                             <>
                               <span className="font-medium">{r.patient_name ?? "—"}</span>
                               {r.patient_address && (
@@ -846,14 +856,16 @@ export default function PrintPage() {
                                 </span>
                               )}
                             </>
+                          ) : (
+                            <span className="block text-center text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono text-[11px]">
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono text-[10.5px]">
                           {r.supply_type === "written_order"
                             ? (r.written_order_ref ?? "WO")
                             : (r.prescription_ref ?? "—")}
                         </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center font-mono text-[11px] whitespace-nowrap">
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono text-[10.5px] whitespace-nowrap">
                           {r.bill_no ?? "—"}
                           {r.bill_date && (
                             <span className="block text-[10px] text-slate-600">
@@ -861,8 +873,11 @@ export default function PrintPage() {
                             </span>
                           )}
                         </td>
-                        <td className="border border-slate-400 px-2 py-2 text-center">
-                          <span className="inline-block h-6 w-14 border-b border-dotted border-slate-400" />
+                        <td className="border border-slate-400 px-1.5 py-2 text-center">
+                          <span className="inline-block h-6 w-12 border-b border-dotted border-slate-400" />
+                        </td>
+                        <td className="border border-slate-400 px-1.5 py-2 text-center font-mono font-bold text-slate-700">
+                          {balance}
                         </td>
                       </tr>
                     ))}

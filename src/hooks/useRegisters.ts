@@ -207,8 +207,7 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
       if (role !== undefined && !can(role, "register.write")) {
         throw new Error("Only a Registered Pharmacist or Owner can add H1 entries.");
       }
-      // Guard here too, not only in the form: the register must never get a
-      // prescriber without a registration number, whatever the caller does.
+      // Validate prescriber reg. no. policy (currently optional; surfaced on Owner Inspection Check).
       const regError = prescriberRegError(values.prescriber_reg_no);
       if (regError) throw new Error(regError);
       if (!(values.batch_no ?? "").trim()) throw new Error("Batch number is required.");
@@ -252,7 +251,8 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         const client = getSupabaseBrowserClient();
         const { error: h1Err } = await client.from("h1_entries").insert(row);
         if (h1Err) throw new Error(h1Err.message);
-        await client.from("audit_log").insert(auditRow);
+        const { error: auditErr } = await client.from("audit_log").insert(auditRow);
+        if (auditErr) console.warn("Audit log write failed for H1 entry:", auditErr.message);
       } else {
         await db.insertInto("h1_entries").values(row).execute();
         await db.insertInto("audit_log").values(auditRow).execute();
@@ -334,7 +334,8 @@ export function useRegisters(pharmacyId: string | undefined, role?: Role) {
         const client = getSupabaseBrowserClient();
         const { error: xErr } = await client.from("x_entries").insert(row);
         if (xErr) throw new Error(xErr.message);
-        await client.from("audit_log").insert(auditRow);
+        const { error: auditErr } = await client.from("audit_log").insert(auditRow);
+        if (auditErr) console.warn("Audit log write failed for X entry:", auditErr.message);
       } else {
         await db.insertInto("x_entries").values(row).execute();
         await db.insertInto("audit_log").values(auditRow).execute();

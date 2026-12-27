@@ -58,6 +58,40 @@ const REQUIRED: Array<keyof FormState> = [
   "manufacturer", "batch_no", "expiry_month",
 ];
 
+const FIELD_INPUT_ID: Partial<Record<keyof FormState, string>> = {
+  brand_name: "brand",
+  qty_supplied: "qty",
+  supply_date: "date",
+  manufacturer: "mfr",
+  batch_no: "batch",
+  expiry_month: "expiry-mm",
+  prescriber_name: "prescriber",
+  prescriber_address: "paddr",
+  prescriber_reg_no: "regno",
+  patient_name: "patient",
+  patient_address: "pataddr",
+};
+
+function draftStorageKey(pharmacyId?: string | null) {
+  return `deeph1x-entry-draft-${pharmacyId || "default"}`;
+}
+
+function isDraftMeaningful(f: FormState): boolean {
+  return Boolean(
+    f.brand_name.trim() ||
+    f.qty_supplied.trim() ||
+    f.bill_no.trim() ||
+    f.prescriber_name.trim() ||
+    f.prescriber_address.trim() ||
+    f.prescriber_reg_no.trim() ||
+    f.patient_name.trim() ||
+    f.patient_address.trim() ||
+    f.manufacturer.trim() ||
+    f.batch_no.trim() ||
+    f.expiry_month.trim()
+  );
+}
+
 export default function EntryPage() {
   const router = useRouter();
   const { currentPharmacy, currentUser, role, loading: authLoading } = useAuth();
@@ -72,8 +106,22 @@ export default function EntryPage() {
   const [showDrugMenu, setShowDrugMenu] = useState(false);
   const [saving, setSaving] = useState(false);
   const [stamped, setStamped] = useState(true);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftKey = draftStorageKey(currentPharmacy?.id);
 
-  // Prefill medicine details when launched from a specific H1 Medicine Book page.
+  const clearDraft = () => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.removeItem(draftKey);
+    } catch {
+      /* ignore storage errors */
+    }
+    setDraftRestored(false);
+  };
+
+  // Prefill from H1 Medicine Book URL params OR restore unsaved draft from sessionStorage.
+  // Uses sessionStorage so patient details auto-clear when the tab closes and on logout.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -81,15 +129,57 @@ export default function EntryPage() {
     const batch = params.get("batch") ?? "";
     const mfr = params.get("mfr") ?? "";
     const unit = params.get("unit") ?? "";
-    if (!drug && !batch && !mfr && !unit) return;
-    setForm((prev) => ({
-      ...prev,
-      brand_name: prev.brand_name || drug,
-      batch_no: prev.batch_no || batch,
-      manufacturer: prev.manufacturer || mfr,
-      unit: unit || prev.unit,
-    }));
-  }, []);
+    if (drug || batch || mfr || unit) {
+      setForm((prev) => ({
+        ...prev,
+        brand_name: prev.brand_name || drug,
+        batch_no: prev.batch_no || batch,
+        manufacturer: prev.manufacturer || mfr,
+        unit: unit || prev.unit,
+      }));
+      setDraftHydrated(true);
+      return;
+    }
+    try {
+      const raw = window.sessionStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          form?: Partial<FormState>;
+          stamped?: unknown;
+          step?: unknown;
+        };
+        if (parsed && parsed.form && typeof parsed.form === "object") {
+          const merged: FormState = { ...initialForm, ...parsed.form };
+          if (isDraftMeaningful(merged)) {
+            setForm(merged);
+            if (typeof parsed.stamped === "boolean") setStamped(parsed.stamped);
+            if (parsed.step === 1 || parsed.step === 2 || parsed.step === 3) setStep(parsed.step);
+            setDraftRestored(true);
+          }
+        }
+      }
+    } catch {
+      /* ignore malformed draft */
+    }
+    setDraftHydrated(true);
+  }, [draftKey]);
+
+  // Debounced auto-save draft while typing so accidental reloads do not lose work.
+  useEffect(() => {
+    if (!draftHydrated || typeof window === "undefined") return;
+    const timer = window.setTimeout(() => {
+      try {
+        if (isDraftMeaningful(form)) {
+          window.sessionStorage.setItem(draftKey, JSON.stringify({ form, stamped, step }));
+        } else {
+          window.sessionStorage.removeItem(draftKey);
+        }
+      } catch {
+        /* ignore quota errors */
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftHydrated, draftKey, form, stamped, step]);
 
   const detected = useMemo(() => detectSchedule(form.brand_name), [form.brand_name]);
   const matchedStockSummary = useMemo(() => {
@@ -106,7 +196,8 @@ export default function EntryPage() {
       unit: book.unit,
     };
   }, [h1Stock.items, h1Stock.purchases, form.brand_name, registers.h1Entries]);
-  const year = new Date(form.supply_date + "T00:00:00").getFullYear();
+  const parsedYear = form.supply_date ? new Date(form.supply_date + "T00:00:00").getFullYear() : NaN;
+  const year = Number.isFinite(parsedYear) ? parsedYear : new Date().getFullYear();
   const nextSerial = registers.nextSerial(year);
   const doctorHits = useMemo(() => {
     const exact = registers.h1Entries.some(
@@ -203,11 +294,22 @@ export default function EntryPage() {
     return next;
   };
 
+  const focusFirstInvalid = (errs: Partial<Record<keyof FormState, string>>, orderedKeys: Array<keyof FormState>) => {
+    const firstKey = orderedKeys.find((k) => errs[k]);
+    const id = firstKey ? FIELD_INPUT_ID[firstKey] : undefined;
+    if (!id) return;
+    window.setTimeout(() => {
+      document.getElementById(id)?.focus();
+    }, 50);
+  };
+
   const validate = () => {
     const errs = validateFields(REQUIRED);
     if (Object.keys(errs).length > 0) {
       const hasStep1 = STEP_FIELDS[1].some((k) => errs[k]);
-      setStep(hasStep1 ? 1 : 2);
+      const targetStep = hasStep1 ? 1 : 2;
+      setStep(targetStep);
+      focusFirstInvalid(errs, STEP_FIELDS[targetStep]);
       return false;
     }
     return true;
@@ -218,6 +320,7 @@ export default function EntryPage() {
       const errs = validateFields(STEP_FIELDS[1]);
       if (Object.keys(errs).length > 0) {
         toast.error("Please fill all medicine details first.");
+        focusFirstInvalid(errs, STEP_FIELDS[1]);
         return;
       }
       setStep(2);
@@ -226,6 +329,7 @@ export default function EntryPage() {
       const errs = validateFields(STEP_FIELDS[2]);
       if (Object.keys(errs).length > 0) {
         toast.error("Please fill doctor and patient details.");
+        focusFirstInvalid(errs, STEP_FIELDS[2]);
         return;
       }
       setStep(3);
@@ -265,6 +369,7 @@ export default function EntryPage() {
         prescription_id: null,
       };
       const saved = await registers.addH1Entry(values);
+      clearDraft();
       toast.success(`Entry saved — Serial ${saved.serial_no}`);
       if (mode === "same_rx") {
         // Keep doctor, patient, date and bill for the next medicine on the same prescription.
@@ -340,6 +445,27 @@ export default function EntryPage() {
           </button>
         ))}
       </div>
+
+      {draftRestored && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-300 bg-teal-50 px-3.5 py-2.5 text-sm text-teal-900">
+          <span>{t("entryDraftRestored")}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 border-teal-400 bg-white text-xs text-teal-900 hover:bg-teal-100"
+            onClick={() => {
+              clearDraft();
+              setForm({ ...initialForm, supply_date: localIsoDate() });
+              setErrors({});
+              setStamped(true);
+              setStep(1);
+            }}
+          >
+            {t("entryDiscardDraft")}
+          </Button>
+        </div>
+      )}
 
       {isReadOnly && (
         <div role="status" className="mb-5 flex items-start gap-3 rounded-lg border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 p-3.5 text-sm text-amber-900">
@@ -446,6 +572,7 @@ export default function EntryPage() {
                     <UnitSelect
                       id="unit"
                       pharmacyId={currentPharmacy?.id}
+                      canManage={canWrite}
                       value={form.unit}
                       onChange={(next) => setForm((f) => ({ ...f, unit: next }))}
                     />
@@ -720,7 +847,7 @@ export default function EntryPage() {
               </div>
               <div className="flex items-center justify-between gap-2 border-t pt-2">
                 <span className="text-muted-foreground">Retain until</span>
-                <span className="font-mono text-xs">{retentionUntil(form.supply_date || "2026-12-23", 3)}</span>
+                <span className="font-mono text-xs">{retentionUntil(form.supply_date || localIsoDate(), 3)}</span>
               </div>
               <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-3">
                 <input type="checkbox" checked={stamped} onChange={(e) => setStamped(e.target.checked)} className="mt-0.5 h-5 w-5 accent-teal-700" />

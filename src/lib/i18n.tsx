@@ -362,6 +362,8 @@ const DICT: Record<string, { en: string; hi: string }> = {
   ownerToday: { en: "Today", hi: "आज" },
   ownerTotalYear: { en: "Total H1 entries", hi: "कुल H1 एंट्री" },
   ownerAllClear: { en: "All clear — your register looks inspection-ready.", hi: "सब सही है — आपका रजिस्टर इंस्पेक्शन के लिए तैयार है।" },
+  ownerLoading: { en: "Checking your register…", hi: "रजिस्टर जाँचा जा रहा है…" },
+  ownerOptionalNote: { en: "optional info", hi: "वैकल्पिक सूचना" },
   ownerIssuesFound: { en: "issue(s) found — check the highlighted cards below.", hi: "समस्याएँ मिलीं — नीचे हाइलाइट किए गए कार्ड देखें।" },
   ownerClearTick: { en: "Clear ✓", hi: "सही ✓" },
   ownerAccessRequired: { en: "Owner access required", hi: "मालिक की अनुमति आवश्यक है" },
@@ -397,6 +399,13 @@ const DICT: Record<string, { en: string; hi: string }> = {
   setSaving: { en: "Saving…", hi: "सहेजा जा रहा है…" },
   setSavedToast: { en: "Pharmacy details saved.", hi: "फार्मेसी की जानकारी सहेज ली गई।" },
   setNameRequired: { en: "Pharmacy name is required.", hi: "फार्मेसी का नाम अनिवार्य है।" },
+  setSecTitle: { en: "Account Security", hi: "अकाउंट सुरक्षा" },
+  setSecDesc: { en: "Sign out all other phones, tablets, or browsers using your account while keeping this device signed in.", hi: "इस डिवाइस को लॉगिन रखते हुए बाकी सभी फ़ोन, टैबलेट या ब्राउज़र से लॉगआउट करें।" },
+  setLogoutOthers: { en: "Log out all other devices", hi: "अन्य सभी डिवाइस से लॉगआउट करें" },
+  setLogoutOthersBusy: { en: "Signing out other devices…", hi: "अन्य डिवाइस से लॉगआउट हो रहा है…" },
+  setLogoutOthersOk: { en: "Signed out all other devices.", hi: "अन्य सभी डिवाइस से लॉगआउट हो गया।" },
+  entryDraftRestored: { en: "Unsaved draft restored from this session.", hi: "इस सत्र का अधूरा ड्राफ्ट वापस लाया गया।" },
+  entryDiscardDraft: { en: "Discard draft", hi: "ड्राफ्ट हटाएँ" },
 
   // Custom Registers
   cRegTitle: { en: "Custom Registers", hi: "कस्टम रजिस्टर" },
@@ -406,7 +415,7 @@ const DICT: Record<string, { en: string; hi: string }> = {
   cRegCreateDesc: { en: "Give your notebook a name and choose the columns you want.", hi: "रजिस्टर का नाम लिखें और अपने कॉलम चुनें।" },
   cRegNameLbl: { en: "Register name", hi: "रजिस्टर का नाम" },
   cRegDescLbl: { en: "Short note (optional)", hi: "छोटा नोट (वैकल्पिक)" },
-  cRegColsLbl: { en: "Columns (max 8)", hi: "कॉलम (अधिकतम 8)" },
+  cRegColsLbl: { en: "Columns (max 20)", hi: "कॉलम (अधिकतम 20)" },
   cRegCreateSubmit: { en: "Create Register", hi: "रजिस्टर बनाएँ" },
   cRegYourBooks: { en: "Your Register Books", hi: "आपकी रजिस्टर बुक" },
   cRegTemplates: { en: "Start from a Ready Template", hi: "रेडी टेम्पलेट से शुरू करें" },
@@ -417,7 +426,7 @@ const DICT: Record<string, { en: string; hi: string }> = {
   cRegAddEntry: { en: "Add Entry", hi: "एंट्री जोड़ें" },
   cRegSaveEntry: { en: "Save to Book", hi: "बुक में सहेजें" },
   cRegNoEntries: { en: "No entries yet — use the form above to write your first line.", hi: "अभी कोई एंट्री नहीं है — पहली लाइन लिखने के लिए ऊपर फ़ॉर्म भरें।" },
-  cRegLocalNote: { en: "Note: Custom registers are stored on this device separately from official Rule 65 Schedule H1 & X cloud registers.", hi: "नोट: कस्टम रजिस्टर इस डिवाइस पर सुरक्षित रहते हैं (सरकारी Rule 65 H1 व X रजिस्टर से अलग)।" },
+  cRegLocalNote: { en: "Note: Custom registers are separate from official Rule 65 Schedule H1 & X registers and sync to your account when online.", hi: "नोट: कस्टम रजिस्टर सरकारी Rule 65 H1 व X रजिस्टर से अलग हैं और ऑनलाइन होने पर आपके अकाउंट में सिंक होते हैं।" },
 };
 
 interface LanguageContextValue {

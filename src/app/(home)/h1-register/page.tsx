@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, BookOpen, LayoutGrid, PenLine, PlusCircle, Printer, SlidersHorizontal } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
+import { can } from "@/lib/roles";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
 import { exportMedicineBookCsv, type MedicineBook, useH1Stock } from "@/hooks/useH1Stock";
@@ -38,9 +39,10 @@ function fmtExpiry(ym: string): string {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { currentPharmacy } = useAuth();
+  const { currentPharmacy, role, loading: authLoading } = useAuth();
+  const canWrite = !authLoading && can(role, "register.write");
   const { t } = useLanguage();
-  const registers = useRegisters(currentPharmacy?.id);
+  const registers = useRegisters(currentPharmacy?.id, role);
   const [from, setFrom] = useState(() => monthStartIsoDate());
   const [to, setTo] = useState(() => localIsoDate());
   const [drug, setDrug] = useState("All drugs");
@@ -101,9 +103,11 @@ export default function RegisterPage() {
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          <Button className="col-span-2 w-full sm:order-3 sm:w-auto" onClick={() => router.push("/entry")}>
-            <PlusCircle className="mr-2 h-4 w-4" /> {t("navNewEntry")}
-          </Button>
+          {canWrite && (
+            <Button className="col-span-2 w-full sm:order-3 sm:w-auto" onClick={() => router.push("/entry")}>
+              <PlusCircle className="mr-2 h-4 w-4" /> {t("navNewEntry")}
+            </Button>
+          )}
           <Button
             variant="outline"
             className="w-full sm:order-1 sm:w-auto"
@@ -188,6 +192,7 @@ export default function RegisterPage() {
       {viewMode === "book" ? (
         <H1MedicineBook
           pharmacyId={currentPharmacy?.id}
+          canWrite={canWrite}
           h1Entries={registers.h1Entries}
           drugs={registers.drugs}
           purchases={h1Stock.purchases}
@@ -420,16 +425,18 @@ export default function RegisterPage() {
                     );
                   })}
                   {/* Next blank ruled line waiting for sale entry */}
-                  <tr className="cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" onClick={() => router.push("/entry")}>
-                    <td className="sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 bg-teal-50/35 px-2 py-2.5 font-mono text-[10px] font-semibold text-slate-500 whitespace-nowrap">
-                      {nextSerialNo.replace(/^H1-\d{4}-/, "")}
-                    </td>
-                    <td colSpan={6} className="border-b border-slate-300 px-2 py-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
-                        + Add next entry ({nextSerialNo})
-                      </span>
-                    </td>
-                  </tr>
+                  {canWrite && (
+                    <tr className="cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" onClick={() => router.push("/entry")}>
+                      <td className="sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 bg-teal-50/35 px-2 py-2.5 font-mono text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                        {nextSerialNo.replace(/^H1-\d{4}-/, "")}
+                      </td>
+                      <td colSpan={6} className="border-b border-slate-300 px-2 py-2">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                          + Add next entry ({nextSerialNo})
+                        </span>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -524,17 +531,17 @@ export default function RegisterPage() {
               {Array.from({ length: blankRows }).map((_, i) => (
                 <TableRow
                   key={`blank-${i}`}
-                  onClick={i === 0 ? () => router.push("/entry") : undefined}
+                  onClick={canWrite && i === 0 ? () => router.push("/entry") : undefined}
                   className={`h-11 border-b border-slate-300/80 ${
-                    i === 0 ? "cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" : "bg-[#FFFDF7]/60"
+                    canWrite && i === 0 ? "cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" : "bg-[#FFFDF7]/60"
                   }`}
                 >
                   <TableCell className="border-r border-l-[4px] border-double border-r-slate-300/80 border-l-rose-400 px-3 font-mono text-[11px] text-slate-500">
-                    {i === 0 ? nextSerialNo.replace(/^H1-\d{4}-/, "") : "—"}
+                    {canWrite && i === 0 ? nextSerialNo.replace(/^H1-\d{4}-/, "") : "—"}
                   </TableCell>
                   <TableCell className="border-r border-slate-300/80 px-2" />
                   <TableCell colSpan={4} className="border-r border-slate-300/80 px-2">
-                    {i === 0 ? (
+                    {canWrite && i === 0 ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 shadow-xs">
                         <PlusCircle className="h-3.5 w-3.5" />
                         Add next entry ({nextSerialNo})

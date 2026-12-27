@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { PowerSyncProvider, usePowerSync } from "@/lib/powersync/PowersyncProvider";
 import { Toaster } from "react-hot-toast";
@@ -16,11 +16,17 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   const { supabaseConnector } = usePowerSync();
   const router = useRouter();
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const [authState, setAuthState] = useState<"checking" | "signed_in" | "signed_out">("checking");
 
   // Client-side auth guard (session is in localStorage — see browser-client.ts).
+  // Subscribes once per mount and reads latest pathname via ref to avoid re-binding on every route change.
   useEffect(() => {
     let cancelled = false;
+    const redirectIfProtected = () => {
+      if (pathnameRef.current !== "/") router.replace("/login");
+    };
     supabaseConnector.client.auth
       .getSession()
       .then(({ data: { session } }) => {
@@ -29,13 +35,13 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
           setAuthState("signed_in");
         } else {
           setAuthState("signed_out");
-          if (pathname !== "/") router.replace("/login");
+          redirectIfProtected();
         }
       })
       .catch(() => {
         if (cancelled) return;
         setAuthState("signed_out");
-        if (pathname !== "/") router.replace("/login");
+        redirectIfProtected();
       });
 
     const {
@@ -46,7 +52,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
         setAuthState("signed_in");
       } else {
         setAuthState("signed_out");
-        if (pathname !== "/") router.replace("/login");
+        redirectIfProtected();
       }
     });
 
@@ -54,7 +60,13 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, [supabaseConnector, router, pathname]);
+  }, [supabaseConnector, router]);
+
+  useEffect(() => {
+    if (authState === "signed_out" && pathname !== "/") {
+      router.replace("/login");
+    }
+  }, [authState, pathname, router]);
 
   // Prevent sidebar/dashboard flicker while checking session or redirecting to /login.
   if (authState === "checking" || (authState === "signed_out" && pathname !== "/")) {

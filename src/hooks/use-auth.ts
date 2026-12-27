@@ -231,6 +231,12 @@ export default function useAuth() {
       try {
         window.localStorage.removeItem("deeph1x-auth");
         window.localStorage.removeItem("deeph1x-sync-rejections");
+        const draftKeys: string[] = [];
+        for (let i = 0; i < window.sessionStorage.length; i += 1) {
+          const k = window.sessionStorage.key(i);
+          if (k && k.startsWith("deeph1x-entry-draft-")) draftKeys.push(k);
+        }
+        for (const k of draftKeys) window.sessionStorage.removeItem(k);
       } catch {
         /* ignore storage errors */
       }

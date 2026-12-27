@@ -12,6 +12,7 @@ interface UnitSelectProps {
   value: string;
   onChange: (nextUnit: string) => void;
   className?: string;
+  canManage?: boolean;
 }
 
 export default function UnitSelect({
@@ -20,6 +21,7 @@ export default function UnitSelect({
   value,
   onChange,
   className = "",
+  canManage = true,
 }: UnitSelectProps) {
   const { units, addUnit, renameUnit, removeUnit, resetUnits } = useCustomUnits(pharmacyId);
   const [manageOpen, setManageOpen] = useState(false);
@@ -58,18 +60,20 @@ export default function UnitSelect({
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          title="Add or edit units"
-          aria-label="Add or edit units"
-          onClick={() => setManageOpen((v) => !v)}
-          className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md border bg-background text-slate-600 hover:bg-muted hover:text-foreground"
-        >
-          {manageOpen ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            title="Add or edit units"
+            aria-label="Add or edit units"
+            onClick={() => setManageOpen((v) => !v)}
+            className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md border bg-background text-slate-600 hover:bg-muted hover:text-foreground"
+          >
+            {manageOpen ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
 
-      {manageOpen && (
+      {canManage && manageOpen && (
         <div className="absolute right-0 z-40 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-300 bg-white p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-xs font-bold text-slate-900">Custom Units</p>

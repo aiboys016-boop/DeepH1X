@@ -1,0 +1,21 @@
+# DeepH1X
+
+> Digital Schedule H1 and Schedule X compliance register for Indian pharmacies, aligned with Drugs and Cosmetics Rules (Rule 65).
+
+DeepH1X helps retail pharmacies maintain clean, inspection-ready Schedule H1 and Schedule X registers, per-medicine stock books, editable custom units, Excel-style custom store logs, and print-ready A4 landscape PDFs.
+
+## Public Pages
+
+- [Home](https://deep-h1-x.vercel.app/): Product overview and sign-in entry point.
+
+## Key Capabilities
+
+- **Schedule H1 Register (Rule 65(3)(1) & 65(3)(h))**: Fixed legal column order `(a)–(g)`, automatic serial numbering, gap detection, and 3-year record awareness.
+- **Per-Medicine H1 Stock Book**: Dedicated page per medicine tracking `Purchase (+)`, `Sold`, `Old Qty`, and `New Qty` without cluttering statutory print sheets.
+- **Schedule X Stock Ledger (Rule 65(21), 65(7), 65(9)(b), 65(11))**: Automatic running balance with server-side guards against negative stock, unauthorized repeat dispensing, and institutional supply without a written order.
+- **Custom Units & Store Registers**: Editable pharmacy units (strips, tabs, drops, dropper, pcs, custom units) and flexible Excel-style custom registers with automatic numeric totals and cloud sync.
+- **Print & PDF View**: Crisp white A4 landscape print format with live PDF zoom preview.
+
+## Privacy & Crawler Policy
+
+All pharmacy records, patient details, and authenticated application routes are private and protected by authentication and Postgres Row Level Security (RLS). Automated crawlers must follow `/robots.txt` and must not index authenticated routes.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, CheckCircle2, Lock } from "lucide-react";
+import { Building2, CheckCircle2, Lock, LogOut, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
@@ -41,6 +41,24 @@ export default function SettingsPage() {
   const [form, setForm] = useState<PharmacyForm>(EMPTY_FORM);
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [signingOutOthers, setSigningOutOthers] = useState(false);
+
+  const logoutOtherDevices = async () => {
+    setSigningOutOthers(true);
+    try {
+      const client = getSupabaseBrowserClient();
+      const { error } = await client.auth.signOut({ scope: "others" });
+      if (error) {
+        toast.error(error.message || "Could not sign out other devices.");
+        return;
+      }
+      toast.success(t("setLogoutOthersOk"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not sign out other devices.");
+    } finally {
+      setSigningOutOthers(false);
+    }
+  };
 
   const isOwner = role === "owner";
 
@@ -266,6 +284,28 @@ export default function SettingsPage() {
               </Button>
             )}
           </form>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            {t("setSecTitle")}
+          </CardTitle>
+          <CardDescription>{t("setSecDesc")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={signingOutOthers}
+            onClick={logoutOtherDevices}
+            className="w-full sm:w-auto"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            {signingOutOthers ? t("setLogoutOthersBusy") : t("setLogoutOthers")}
+          </Button>
         </CardContent>
       </Card>
     </main>

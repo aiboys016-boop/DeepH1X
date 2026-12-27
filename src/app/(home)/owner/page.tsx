@@ -23,8 +23,23 @@ const LABEL_KEYS: Record<OwnerIssue["id"], { title: string; fix: string }> = {
 export default function OwnerPage() {
   const { currentPharmacy, role, loading } = useAuth();
   const { t } = useLanguage();
-  const registers = useRegisters(currentPharmacy?.id, role);
-  if (!loading && !can(role, "owner.view")) {
+  const canView = !loading && can(role, "owner.view");
+  const registers = useRegisters(canView ? currentPharmacy?.id : undefined, role);
+
+  if (loading || (canView && registers.loading)) {
+    return (
+      <main className="p-4 md:p-6">
+        <Card>
+          <CardContent className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            <p>{t("ownerLoading")}</p>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
+  if (!canView) {
     return (
       <main className="p-4 md:p-6">
         <Card>
@@ -44,7 +59,9 @@ export default function OwnerPage() {
   }
   const year = new Date().getFullYear();
   const issues = ownerIssues(registers.h1Entries, year);
-  const total = issues.reduce((s, i) => s + i.count, 0);
+  const total = issues
+    .filter((i) => i.id !== "missing_reg_no")
+    .reduce((s, i) => s + i.count, 0);
   const todayCount = registers.h1Entries.filter(
     (e) => e.supply_date === localIsoDate()
   ).length;
@@ -80,13 +97,23 @@ export default function OwnerPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {issues.map((issue) => {
           const keys = LABEL_KEYS[issue.id];
+          const isOptional = issue.id === "missing_reg_no";
           return (
-            <Card key={issue.id} className={issue.count ? "border-amber-400" : ""}>
+            <Card key={issue.id} className={!isOptional && issue.count ? "border-amber-400" : ""}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
-                  {t(keys.title)}
-                  <Badge variant={issue.count ? "destructive" : "secondary"}>{issue.count}</Badge>
+                  <span className="min-w-0">
+                    {t(keys.title)}
+                  </span>
+                  <Badge variant={!isOptional && issue.count ? "destructive" : "secondary"} className="shrink-0">
+                    {issue.count}
+                  </Badge>
                 </CardTitle>
+                {isOptional && (
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    {t("ownerOptionalNote")}
+                  </p>
+                )}
                 <CardDescription>{t(keys.fix)}</CardDescription>
               </CardHeader>
               <CardContent>
@@ -106,6 +133,8 @@ export default function OwnerPage() {
 
       <div className="mt-6 flex flex-wrap gap-2">
         <Button asChild variant="outline"><Link href="/h1-register">{t("dashViewRegister")}</Link></Button>
+        <Button asChild variant="outline"><Link href="/registers">{t("cRegTitle")}</Link></Button>
+        <Button asChild variant="outline"><Link href="/print">{t("mNavPrint")}</Link></Button>
         <Button asChild><Link href="/entry">{t("navNewEntry")}</Link></Button>
       </div>
     </main>

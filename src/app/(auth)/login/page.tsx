@@ -21,7 +21,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [canResendEmail, setCanResendEmail] = useState<string | null>(null);
   const [resendMsg, setResendMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,7 +38,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     setError(null);
-    setUnconfirmedEmail(null);
+    setCanResendEmail(null);
     setResendMsg(null);
     const client = getSupabaseBrowserClient();
     const { error } = await client.auth.signInWithPassword({
@@ -47,13 +47,14 @@ export default function LoginPage() {
     });
     setBusy(false);
     if (error) {
-      if (/email not confirmed/i.test(error.message)) {
-        setUnconfirmedEmail(cleanedEmail);
-        setError("Your email is not confirmed yet. Click the link in your inbox or resend it below.");
-      } else if (/invalid login credentials/i.test(error.message)) {
-        setError("Incorrect email or password. If you already signed up, try resetting your password.");
+      if (/rate limit|too many/i.test(error.message)) {
+        setError("Too many attempts. Please wait a minute and try again.");
+      } else if (/failed to fetch|network/i.test(error.message)) {
+        setError("Unable to reach server. Check your internet connection and try again.");
       } else {
-        setError(error.message);
+        // Unified anti-enumeration message: never reveal whether the email exists or is unconfirmed.
+        if (!useDemo) setCanResendEmail(cleanedEmail);
+        setError("Invalid email or password. If you just signed up, confirm your email or reset your password.");
       }
       return;
     }
@@ -61,7 +62,7 @@ export default function LoginPage() {
   };
 
   const resendConfirmation = async () => {
-    if (!unconfirmedEmail) return;
+    if (!canResendEmail) return;
     setBusy(true);
     setResendMsg(null);
     setError(null);
@@ -70,15 +71,15 @@ export default function LoginPage() {
       typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
     const { error: resendErr } = await client.auth.resend({
       type: "signup",
-      email: unconfirmedEmail,
+      email: canResendEmail,
       options: { emailRedirectTo },
     });
     setBusy(false);
-    if (resendErr) {
-      setError(resendErr.message);
+    if (resendErr && /rate limit|too many/i.test(resendErr.message)) {
+      setError("Too many attempts. Please wait a minute and try again.");
       return;
     }
-    setResendMsg("Confirmation email sent. Please check your inbox and spam folder.");
+    setResendMsg("If an unconfirmed account exists for this email, we sent a confirmation link. Please check your inbox and spam folder.");
   };
 
   return (
@@ -131,7 +132,7 @@ export default function LoginPage() {
           {error && (
             <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <p>{error}</p>
-              {unconfirmedEmail && (
+              {canResendEmail && (
                 <button
                   type="button"
                   disabled={busy}
