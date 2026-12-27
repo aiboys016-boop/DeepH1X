@@ -10,6 +10,7 @@ import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters, type NewXEntry } from "@/hooks/useRegisters";
 import UnitSelect from "@/components/deeph1x/unit-select";
+import QuickDateChips from "@/components/deeph1x/quick-date-chips";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -354,6 +355,7 @@ export default function XStockPage() {
               <div>
                 <Label htmlFor="xDate">{t("xDate")} <span className="text-destructive">*</span></Label>
                 <Input id="xDate" type="date" className="mt-1.5" value={form.txn_date} onChange={set("txn_date")} />
+                <QuickDateChips value={form.txn_date} onChange={(d) => setForm((f) => ({ ...f, txn_date: d }))} />
               </div>
               <div>
                 <Label htmlFor="xDrug">{t("xDrugName")} <span className="text-destructive">*</span></Label>
@@ -548,6 +550,7 @@ export default function XStockPage() {
               <div>
                 <Label htmlFor="xBillDate">{t("xBillDate")} <span className="text-destructive">*</span></Label>
                 <Input id="xBillDate" type="date" className="mt-1.5" value={form.bill_date} onChange={set("bill_date")} />
+                <QuickDateChips value={form.bill_date} onChange={(d) => setForm((f) => ({ ...f, bill_date: d }))} />
               </div>
             </div>
           </div>

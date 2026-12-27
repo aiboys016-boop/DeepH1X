@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpenCheck, Home, PlusCircle, Printer, Scale } from "lucide-react";
+import { BookOpenCheck, Home, PlusCircle, Scale } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
 const ITEMS = [
@@ -10,7 +10,6 @@ const ITEMS = [
   { href: "/entry", key: "mNavAddH1", icon: PlusCircle },
   { href: "/h1-register", key: "mNavRegister", icon: BookOpenCheck },
   { href: "/xstock", key: "mNavXStock", icon: Scale },
-  { href: "/print", key: "mNavPrint", icon: Printer },
 ];
 
 export default function MobileNav() {
@@ -20,10 +19,12 @@ export default function MobileNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 backdrop-blur md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t bg-background/95 backdrop-blur md:hidden print:hidden"
     >
       {ITEMS.map((item) => {
-        const active = pathname === item.href;
+        const active =
+          pathname === item.href ||
+          (item.href === "/h1-register" && pathname === "/print");
         return (
           <Link
             key={item.href}

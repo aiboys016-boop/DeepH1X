@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { localIsoDate, monthStartIsoDate } from "@/lib/local-date";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, LayoutGrid, PenLine, PlusCircle, Printer, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, BookOpen, PenLine, PlusCircle, Printer, SlidersHorizontal } from "lucide-react";
 import toast from "react-hot-toast";
 import useAuth from "@/hooks/use-auth";
 import { can } from "@/lib/roles";
@@ -48,7 +48,6 @@ export default function RegisterPage() {
   const [drug, setDrug] = useState("All drugs");
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const [mobileView, setMobileView] = useState<"cards" | "notebook">("cards");
   const [viewMode, setViewMode] = useState<"book" | "legal">("book");
   const h1Stock = useH1Stock(currentPharmacy?.id);
   const [activeBook, setActiveBook] = useState<MedicineBook | undefined>(undefined);
@@ -237,28 +236,6 @@ export default function RegisterPage() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            <div className="inline-flex shrink-0 overflow-hidden rounded-md border bg-background p-0.5">
-              <button
-                type="button"
-                aria-label="Card view"
-                onClick={() => setMobileView("cards")}
-                className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors ${
-                  mobileView === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Notebook view"
-                onClick={() => setMobileView("notebook")}
-                className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors ${
-                  mobileView === "notebook" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-              </button>
-            </div>
             <Button
               type="button"
               variant={showFilters ? "secondary" : "outline"}
@@ -318,133 +295,9 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* Mobile: Ruled Notebook Cards view OR real swipeable Register Book table */}
-        {mobileView === "cards" ? (
-          <div className="space-y-2.5 p-3.5 md:hidden">
-            {filtered.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">{t("regNoResults")}</p>
-            )}
-            {filtered.map((e) => (
-                <div
-                  key={e.id}
-                  className="overflow-hidden rounded-md border border-slate-300 border-l-[3px] border-l-rose-400/80 bg-[#FFFDF8] text-sm shadow-xs"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-mono text-[11px] font-bold text-slate-900">{e.serial_no}</span>
-                      <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px] text-green-700">{t("regSynced")}</Badge>
-                    </div>
-                    <span className="shrink-0 font-mono text-[11px] text-slate-600 tabular-nums">
-                      {fmtINDate(e.supply_date)}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-slate-200 px-3 py-2">
-                    <p className="min-w-0 break-words font-semibold leading-snug text-slate-900">{e.brand_name}</p>
-                    <span className="shrink-0 font-mono text-xs font-bold text-teal-800 tabular-nums">
-                      ×{e.qty_supplied}
-                    </span>
-                  </div>
-                  <dl className="divide-y divide-slate-200/70 text-xs">
-                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
-                      <dt className="text-slate-500">Patient</dt>
-                      <dd className="min-w-0 break-words font-medium text-slate-900">{e.patient_name}</dd>
-                    </div>
-                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
-                      <dt className="text-slate-500">Doctor</dt>
-                      <dd className="min-w-0 break-words text-slate-800">
-                        {e.prescriber_name}
-                        {e.prescriber_reg_no ? <span className="text-slate-500"> ({e.prescriber_reg_no})</span> : null}
-                      </dd>
-                    </div>
-                    <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
-                      <dt className="text-slate-500">Batch</dt>
-                      <dd className="min-w-0 break-words font-mono text-[11px] text-slate-800">
-                        {e.batch_no} · Exp {fmtExpiry(e.expiry_month)}
-                      </dd>
-                    </div>
-                    {e.bill_no && (
-                      <div className="grid grid-cols-[62px_1fr] gap-2 px-3 py-1.5">
-                        <dt className="text-slate-500">Bill</dt>
-                        <dd className="font-mono text-[11px] text-slate-800">{e.bill_no}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-3 md:hidden">
-            <p className="mb-2 text-[11px] text-slate-500">Swipe left/right to read all register columns →</p>
-            <div className="overflow-x-auto rounded-md border border-slate-300 bg-[#FFFDF8]">
-              <table className="w-full min-w-[760px] border-collapse text-[11px]">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-800">
-                    <th className="sticky left-0 z-10 border-b-2 border-r border-slate-400 border-l-[4px] border-double border-l-rose-400 bg-[#F3EFE4] px-2 py-2 text-left font-bold">(a) S. No.</th>
-                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(b) Date</th>
-                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(c) Doctor</th>
-                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(d) Patient</th>
-                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(e) Medicine · Qty</th>
-                    <th className="border-b-2 border-r border-slate-300 px-2 py-2 text-left font-bold">(f) Mfr · Batch · Exp</th>
-                    <th className="border-b-2 border-slate-300 px-2 py-2 text-center font-bold">Bill</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">{t("regNoResults")}</td>
-                    </tr>
-                  )}
-                  {filtered.map((e, idx) => {
-                    const rowBg = idx % 2 === 1 ? "bg-[#F8F6EF]" : "bg-[#FFFDF7]";
-                    return (
-                      <tr key={e.id} className={rowBg}>
-                        <td className={`sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 px-2 py-2 font-mono font-bold text-[#1B3A6B] whitespace-nowrap ${rowBg}`}>
-                          {e.serial_no.replace(/^H1-\d{4}-/, "")}
-                        </td>
-                        <td className="border-b border-r border-slate-300 px-2 py-2 whitespace-nowrap font-mono text-slate-800">{fmtINDate(e.supply_date)}</td>
-                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
-                          <span className="font-medium">{e.prescriber_name}</span>
-                          {e.prescriber_reg_no && <span className="block font-mono text-[10px] text-slate-500">{e.prescriber_reg_no}</span>}
-                        </td>
-                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
-                          <span className="font-medium">{e.patient_name}</span>
-                          <span className="block text-[10px] text-slate-500">{e.patient_address}</span>
-                        </td>
-                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-900">
-                          <span className="font-medium">{e.brand_name}</span>
-                          <span className="block text-[10px] text-slate-500">Qty {e.qty_supplied} · {e.unit}</span>
-                        </td>
-                        <td className="border-b border-r border-slate-300 px-2 py-2 align-top text-slate-800">
-                          {e.manufacturer}
-                          <span className="block font-mono text-[10px] text-slate-500">{e.batch_no} · Exp {fmtExpiry(e.expiry_month)}</span>
-                        </td>
-                        <td className="border-b border-slate-300 px-2 py-2 text-center align-top">
-                          <span className="block font-mono text-[10px] text-slate-600">{e.bill_no ?? "—"}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {/* Next blank ruled line waiting for sale entry */}
-                  {canWrite && (
-                    <tr className="cursor-pointer bg-teal-50/35 hover:bg-teal-50/75" onClick={() => router.push("/entry")}>
-                      <td className="sticky left-0 z-10 border-b border-r border-slate-300 border-l-[4px] border-double border-l-rose-400 bg-teal-50/35 px-2 py-2.5 font-mono text-[10px] font-semibold text-slate-500 whitespace-nowrap">
-                        {nextSerialNo.replace(/^H1-\d{4}-/, "")}
-                      </td>
-                      <td colSpan={6} className="border-b border-slate-300 px-2 py-2">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-teal-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800">
-                          + Add next entry ({nextSerialNo})
-                        </span>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <div className="hidden overflow-x-auto md:block">
-          <Table className="w-full table-fixed border-collapse text-xs">
+        {/* Single Legal Rule 65 Register Table — identical on phone & laptop (swipe horizontally on small screens) */}
+        <div className="overflow-x-auto">
+          <Table className="w-full min-w-[780px] table-fixed border-collapse text-xs">
             <TableHeader>
               <TableRow className="border-b-2 border-slate-400 bg-[#F3EFE4] hover:bg-[#F3EFE4]">
                 <TableHead className="w-[126px] whitespace-normal border-r border-l-[4px] border-double border-r-slate-300 border-l-rose-400 px-3 font-bold text-slate-800">(a) S. No.</TableHead>

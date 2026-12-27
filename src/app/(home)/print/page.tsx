@@ -3,6 +3,7 @@
 import { localIsoDate, monthStartIsoDate } from "@/lib/local-date";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Download,
@@ -13,6 +14,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { useRegisters } from "@/hooks/useRegisters";
@@ -196,6 +198,13 @@ export default function PrintPage() {
       {/* Header + 3-tab register switcher */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between print:hidden">
         <div className="min-w-0">
+          <Link
+            href={registerType === "x" ? "/xstock" : "/h1-register"}
+            className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {registerType === "x" ? t("navXStock") : t("navRegister")}
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("printTitle")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {registerType === "h1"
@@ -483,89 +492,7 @@ export default function PrintPage() {
         )}
       </div>
 
-      {/* Clean White Mobile Slip Preview (screen only) */}
-      <div className="space-y-2.5 md:hidden print:hidden">
-        {registerType === "h1" && rows.length === 0 && (
-          <div className="rounded-lg border bg-white p-6 text-center text-sm text-slate-500">
-            {t("printNoEntries")}
-          </div>
-        )}
-        {registerType === "h1" &&
-          rows.map((e) => (
-            <article key={e.id} className="overflow-hidden rounded-lg border border-slate-300 bg-white">
-              <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
-                <div>
-                  <p className="font-mono text-xs font-bold text-slate-900">{e.serial_no}</p>
-                  <p className="text-sm font-semibold text-slate-900">{e.brand_name}</p>
-                </div>
-                <Badge variant="outline" className="font-mono tabular-nums">
-                  {e.qty_supplied} {e.unit}
-                </Badge>
-              </div>
-              <dl className="divide-y divide-slate-100 text-xs">
-                <div className="flex justify-between gap-2 px-3.5 py-1.5">
-                  <dt className="text-slate-500">Date</dt>
-                  <dd className="font-mono text-slate-900">{fmtINDate(e.supply_date)}</dd>
-                </div>
-                <div className="px-3.5 py-1.5">
-                  <dt className="text-slate-500">Doctor</dt>
-                  <dd className="font-medium text-slate-900">
-                    {e.prescriber_name}
-                    {e.prescriber_reg_no ? ` · ${e.prescriber_reg_no}` : ""}
-                  </dd>
-                </div>
-                <div className="px-3.5 py-1.5">
-                  <dt className="text-slate-500">Patient</dt>
-                  <dd className="font-medium text-slate-900">{e.patient_name}</dd>
-                </div>
-                <div className="flex justify-between gap-2 px-3.5 py-1.5">
-                  <dt className="text-slate-500">Batch / Exp</dt>
-                  <dd className="font-mono text-slate-800">
-                    {e.batch_no} · {fmtExpiry(e.expiry_month)}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-
-        {registerType === "x" &&
-          xLedger.map(({ row: r, balance }) => (
-            <article key={r.id} className="overflow-hidden rounded-lg border border-slate-300 bg-white">
-              <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2">
-                <div>
-                  <p className="font-mono text-xs text-slate-500">{fmtINDate(r.txn_date)}</p>
-                  <p className="text-sm font-semibold text-slate-900">{r.drug_name}</p>
-                </div>
-                <Badge variant={r.entry_type === "received" ? "default" : "destructive"} className="font-mono">
-                  {r.entry_type === "received" ? `+${r.qty_received ?? 0}` : `−${r.qty_supplied ?? 0}`}
-                </Badge>
-              </div>
-              <div className="flex justify-between px-3.5 py-2 text-xs">
-                <span className="text-slate-500">Running Balance</span>
-                <strong className="font-mono text-slate-900">{balance}</strong>
-              </div>
-            </article>
-          ))}
-
-        {registerType === "book" && activeBook &&
-          activeBook.rows.map((r) => (
-            <article key={r.key} className="rounded-lg border border-slate-300 bg-white p-3 text-xs">
-              <div className="flex items-center justify-between">
-                <strong className="text-slate-900">
-                  #{r.s_no} · {r.patient_name}
-                </strong>
-                <span className="font-mono text-slate-500">{fmtINDate(r.date)}</span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-2 font-mono">
-                <span>Old: <strong>{r.old_qty}</strong></span>
-                <span>{r.kind === "purchase" ? `+${r.added_qty}` : `Sold: ${r.sold_qty}`}</span>
-                <span className="font-bold text-slate-900">Final: {r.final_qty}</span>
-              </div>
-            </article>
-          ))}
-      </div>
-
-      {/* Crisp Pure-White A4 Landscape PDF Document */}
+      {/* Single Crisp Pure-White A4 Landscape PDF Document — identical on phone & laptop */}
       <div
         className={
           pdfViewOpen
@@ -645,7 +572,7 @@ export default function PrintPage() {
             className={
               pdfViewOpen
                 ? "mx-auto block w-full max-w-[1120px] overflow-x-auto bg-white shadow-xl ring-1 ring-slate-300 print:max-w-none print:shadow-none print:ring-0"
-                : "hidden overflow-x-auto rounded-lg border border-slate-300 bg-white shadow-sm md:block print:block print:rounded-none print:border-0 print:shadow-none"
+                : "block overflow-x-auto rounded-lg border border-slate-300 bg-white shadow-sm print:rounded-none print:border-0 print:shadow-none"
             }
           >
             <div className="min-w-[980px] bg-white p-7 text-slate-900 print:p-3">

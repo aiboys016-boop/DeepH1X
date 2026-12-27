@@ -39,6 +39,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import QuickDateChips from "@/components/deeph1x/quick-date-chips";
 
 function fmtINDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
@@ -452,6 +453,7 @@ export default function CustomRegistersPage() {
                       value={entryDate}
                       onChange={(e) => setEntryDate(e.target.value)}
                     />
+                    <QuickDateChips value={entryDate} onChange={setEntryDate} />
                   </div>
                   {activeBook.columns.map((col) => (
                     <div key={col.id}>

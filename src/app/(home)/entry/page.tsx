@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import UnitSelect from "@/components/deeph1x/unit-select";
+import QuickDateChips from "@/components/deeph1x/quick-date-chips";
 
 interface FormState {
   brand_name: string;
@@ -53,8 +54,8 @@ const initialForm: FormState = {
 
 const REQUIRED: Array<keyof FormState> = [
   "brand_name", "qty_supplied", "supply_date",
-  "prescriber_name", "prescriber_address",
-  "patient_name", "patient_address",
+  "prescriber_name",
+  "patient_name",
   "manufacturer", "batch_no", "expiry_month",
 ];
 
@@ -581,6 +582,7 @@ export default function EntryPage() {
                 <div>
                   <Label htmlFor="date">{t("lblDate")} <span className="text-destructive">*</span></Label>
                   <Input id="date" type="date" className={`mt-1.5 ${errors.supply_date ? "border-destructive" : ""}`} value={form.supply_date} onChange={set("supply_date")} />
+                  <QuickDateChips value={form.supply_date} onChange={(d) => setForm((f) => ({ ...f, supply_date: d }))} />
                   {fieldError("supply_date")}
                 </div>
                 <div>
@@ -757,9 +759,11 @@ export default function EntryPage() {
                 {fieldError("prescriber_reg_no")}
               </div>
               <div>
-                <Label htmlFor="paddr">{t("lblPrescriberAddress")} <span className="text-destructive">*</span></Label>
-                <Input id="paddr" className={`mt-1.5 ${errors.prescriber_address ? "border-destructive" : ""}`} placeholder="e.g. City Clinic, Bareilly" value={form.prescriber_address} onChange={set("prescriber_address")} />
-                {fieldError("prescriber_address")}
+                <Label htmlFor="paddr">
+                  {t("lblPrescriberAddress")}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input id="paddr" className="mt-1.5" placeholder="e.g. City Clinic, Bareilly (optional)" value={form.prescriber_address} onChange={set("prescriber_address")} />
               </div>
             </CardContent>
           </Card>
@@ -807,9 +811,11 @@ export default function EntryPage() {
                 )}
               </div>
               <div>
-                <Label htmlFor="pataddr">{t("lblPatientAddress")} <span className="text-destructive">*</span></Label>
-                <Input id="pataddr" className={`mt-1.5 ${errors.patient_address ? "border-destructive" : ""}`} placeholder="e.g. 15 Civil Lines, Bareilly" value={form.patient_address} onChange={set("patient_address")} />
-                {fieldError("patient_address")}
+                <Label htmlFor="pataddr">
+                  {t("lblPatientAddress")}{" "}
+                  <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input id="pataddr" className="mt-1.5" placeholder="e.g. 15 Civil Lines, Bareilly (optional)" value={form.patient_address} onChange={set("patient_address")} />
               </div>
             </CardContent>
           </Card>

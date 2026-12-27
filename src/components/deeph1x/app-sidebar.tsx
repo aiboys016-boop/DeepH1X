@@ -9,7 +9,6 @@ import {
   LogOut,
   NotebookPen,
   AlertTriangle,
-  Printer,
   PlusCircle,
   Scale,
   Settings,
@@ -37,7 +36,6 @@ const DAILY_NAV = [
   { key: "navDashboard", url: "/", icon: BarChart3, color: "text-sky-300" },
   { key: "navNewEntry", url: "/entry", icon: PlusCircle, color: "text-teal-300" },
   { key: "navRegister", url: "/h1-register", icon: BookOpenCheck, color: "text-amber-300" },
-  { key: "navPrint", url: "/print", icon: Printer, color: "text-orange-300" },
 ];
 
 const MORE_NAV = [
@@ -53,7 +51,8 @@ export function AppSidebar() {
   const { t } = useLanguage();
   const { setOpenMobile } = useSidebar();
 
-  const isActive = (url: string) => pathname === url;
+  const isActive = (url: string) =>
+    pathname === url || (url === "/h1-register" && pathname === "/print");
   const closeMobile = () => setOpenMobile(false);
 
   return (
