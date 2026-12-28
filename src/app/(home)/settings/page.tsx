@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import InstallAppButton from "@/components/deeph1x/install-app-button";
 import BackupCard from "@/components/deeph1x/backup-card";
+import PinSettingsCard from "@/components/deeph1x/pin-settings-card";
 
 interface PharmacyForm {
   name: string;
@@ -37,7 +38,7 @@ const EMPTY_FORM: PharmacyForm = {
 };
 
 export default function SettingsPage() {
-  const { currentPharmacy, role, loading, refresh } = useAuth();
+  const { currentUser, currentPharmacy, role, loading, refresh } = useAuth();
   const { t } = useLanguage();
   const { db, isReady } = usePowerSync();
   const [form, setForm] = useState<PharmacyForm>(EMPTY_FORM);
@@ -290,6 +291,7 @@ export default function SettingsPage() {
       </Card>
 
       <div className="mt-5 space-y-5">
+        <PinSettingsCard userId={currentUser?.id} />
         <InstallAppButton variant="card" />
         <BackupCard pharmacy={currentPharmacy} />
       </div>

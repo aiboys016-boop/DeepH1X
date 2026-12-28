@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   BarChart3,
   BookOpenCheck,
   HelpCircle,
+  Lock,
   LogOut,
   NotebookPen,
   AlertTriangle,
@@ -33,6 +35,7 @@ import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { can } from "@/lib/roles";
 import InstallAppButton from "@/components/deeph1x/install-app-button";
+import { PIN_CHANGED_EVENT, lockPinSession, readLocalPin } from "@/lib/app-pin";
 
 const DAILY_NAV = [
   { key: "navDashboard", url: "/", icon: BarChart3, color: "text-sky-300" },
@@ -51,8 +54,21 @@ const OWNER_NAV = { url: "/owner", label: "Inspection Check", icon: AlertTriangl
 export function AppSidebar() {
   const pathname = usePathname();
   const { currentUser, currentPharmacy, role, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { setOpenMobile } = useSidebar();
+  const [pinEnabled, setPinEnabled] = useState(false);
+
+  useEffect(() => {
+    const uid = currentUser?.id;
+    if (!uid) {
+      setPinEnabled(false);
+      return;
+    }
+    const sync = () => setPinEnabled(readLocalPin(uid).enabled);
+    sync();
+    window.addEventListener(PIN_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(PIN_CHANGED_EVENT, sync);
+  }, [currentUser?.id]);
 
   const isActive = (url: string) =>
     pathname === url || (url === "/h1-register" && pathname === "/print");
@@ -169,6 +185,23 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        {pinEnabled && currentUser?.id && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => {
+                  closeMobile();
+                  lockPinSession(currentUser.id);
+                }}
+                tooltip={lang === "hi" ? "PIN से लॉक करें" : "Lock App"}
+                className="text-amber-200 hover:bg-sidebar-accent hover:text-amber-100"
+              >
+                <Lock className="h-4 w-4" />
+                <span>{lang === "hi" ? "ऐप लॉक करें" : "Lock App"}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
         <InstallAppButton variant="sidebar" />
         <SidebarSeparator />
         <SidebarMenu>

@@ -11,6 +11,14 @@ import MobileNav from "@/components/deeph1x/mobile-nav";
 import LandingPage from "@/components/deeph1x/landing-page";
 import { LanguageProvider } from "@/lib/i18n";
 import SyncRejectionsBanner from "@/components/deeph1x/sync-rejections-banner";
+import PinLockGate from "@/components/deeph1x/pin-lock-gate";
+import { clearLocalPin, markPinSessionUnlocked } from "@/lib/app-pin";
+
+interface SessionUserInfo {
+  id: string;
+  email: string;
+  name: string | null;
+}
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
   const { supabaseConnector } = usePowerSync();
@@ -18,41 +26,73 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
+  const authStateRef = useRef<"checking" | "signed_in" | "signed_out">("checking");
+  const lastUserIdRef = useRef<string | null>(null);
   const [authState, setAuthState] = useState<"checking" | "signed_in" | "signed_out">("checking");
+  const [sessionUser, setSessionUser] = useState<SessionUserInfo | null>(null);
 
   // Client-side auth guard (session is in localStorage — see browser-client.ts).
   // Subscribes once per mount and reads latest pathname via ref to avoid re-binding on every route change.
   useEffect(() => {
     let cancelled = false;
+    const isFreshOAuthReturn =
+      typeof window !== "undefined" &&
+      (window.location.hash.includes("access_token=") ||
+        window.location.search.includes("code="));
     const redirectIfProtected = () => {
       if (pathnameRef.current !== "/") router.replace("/login");
     };
+    const applySignedIn = (
+      user: { id: string; email?: string; user_metadata?: { full_name?: string } },
+      freshLogin: boolean
+    ) => {
+      if (freshLogin) markPinSessionUnlocked(user.id);
+      lastUserIdRef.current = user.id;
+      authStateRef.current = "signed_in";
+      setSessionUser({
+        id: user.id,
+        email: user.email ?? "",
+        name: user.user_metadata?.full_name ?? null,
+      });
+      setAuthState("signed_in");
+    };
+    const applySignedOut = () => {
+      if (lastUserIdRef.current) {
+        clearLocalPin(lastUserIdRef.current);
+        lastUserIdRef.current = null;
+      }
+      authStateRef.current = "signed_out";
+      setSessionUser(null);
+      setAuthState("signed_out");
+      redirectIfProtected();
+    };
+
     supabaseConnector.client.auth
       .getSession()
       .then(({ data: { session } }) => {
         if (cancelled) return;
-        if (session) {
-          setAuthState("signed_in");
+        if (session?.user) {
+          applySignedIn(session.user, isFreshOAuthReturn);
         } else {
-          setAuthState("signed_out");
-          redirectIfProtected();
+          applySignedOut();
         }
       })
       .catch(() => {
         if (cancelled) return;
-        setAuthState("signed_out");
-        redirectIfProtected();
+        applySignedOut();
       });
 
     const {
       data: { subscription },
-    } = supabaseConnector.client.auth.onAuthStateChange((_event, session) => {
+    } = supabaseConnector.client.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
-      if (session) {
-        setAuthState("signed_in");
+      if (session?.user) {
+        const freshLogin =
+          isFreshOAuthReturn ||
+          (event === "SIGNED_IN" && authStateRef.current === "signed_out");
+        applySignedIn(session.user, freshLogin);
       } else {
-        setAuthState("signed_out");
-        redirectIfProtected();
+        applySignedOut();
       }
     });
 
@@ -84,16 +124,22 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <Header />
-        <SyncRejectionsBanner />
-        <div className="flex-1 pb-20 md:pb-0">{children}</div>
-        <MobileNav />
-        <Toaster position="top-right" />
-      </SidebarInset>
-    </SidebarProvider>
+    <PinLockGate
+      userId={sessionUser?.id ?? ""}
+      userEmail={sessionUser?.email ?? ""}
+      userName={sessionUser?.name}
+    >
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <Header />
+          <SyncRejectionsBanner />
+          <div className="flex-1 pb-20 md:pb-0">{children}</div>
+          <MobileNav />
+          <Toaster position="top-right" />
+        </SidebarInset>
+      </SidebarProvider>
+    </PinLockGate>
   );
 }
 
