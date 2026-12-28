@@ -292,6 +292,8 @@ export default function LandingPage() {
             <span>· Rule 65 Compliance Register</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="hover:text-foreground">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
             <Link href="/login" className="hover:text-foreground">Sign in</Link>
             <Link href="/register" className="hover:text-foreground">Create account</Link>
             <Link href="/forgot-password" className="hover:text-foreground">Forgot password</Link>
