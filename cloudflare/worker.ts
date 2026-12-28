@@ -31,8 +31,15 @@ const worker = {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    // Preserve clean /store/<slug> URLs while serving static /store/index.html.
+    // Preserve clean /store/<slug> URLs (and Next.js App Router RSC prefetches)
+    // while serving static /store/index.html or /store/index.txt.
     // Client page reads the slug directly from window.location.pathname or ?s=.
+    if (/^\/store\/[^/]+\/index\.txt$/.test(pathname)) {
+      const rewritten = new URL("/store/index.txt", url.origin);
+      rewritten.search = url.search;
+      const assetRes = await env.ASSETS.fetch(new Request(rewritten.toString(), request));
+      return withSecurityHeaders(assetRes);
+    }
     if (/^\/store\/[^/]+\/?$/.test(pathname) && !pathname.includes(".")) {
       const rewritten = new URL("/store/", url.origin);
       rewritten.search = url.search;
