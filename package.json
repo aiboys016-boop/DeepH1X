@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "cf:build": "node -e \"process.env.CAPACITOR_BUILD='true';require('child_process').execSync('next build',{stdio:'inherit'})\"",
+    "cf:deploy": "node -e \"process.env.CAPACITOR_BUILD='true';const cp=require('child_process');cp.execSync('next build',{stdio:'inherit'});cp.execSync('wrangler deploy',{stdio:'inherit'})\"",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "powersync-web copy-assets public",
@@ -49,7 +51,8 @@
     "postcss": "^8.5.35",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.4.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.177.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

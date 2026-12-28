@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
             },
           ];
         },
+        async rewrites() {
+          return [{ source: "/store/:slug", destination: "/store?s=:slug" }];
+        },
       }),
 
   webpack: (config, { isServer }) => {

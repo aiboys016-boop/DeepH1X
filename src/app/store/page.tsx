@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import {
   AlertTriangle,
   Building2,
@@ -113,11 +112,24 @@ const COPY = {
   },
 } as const;
 
-export default function PublicStorePage() {
-  const params = useParams<{ slug: string }>();
-  const rawSlug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug ?? "";
-  const slug = slugifyStore(rawSlug);
+function readSlugFromWindow(): string {
+  if (typeof window === "undefined") return "";
+  const params = new URLSearchParams(window.location.search);
+  const querySlug = params.get("s") ?? params.get("slug") ?? "";
+  if (querySlug.trim()) return slugifyStore(querySlug);
+  const match = window.location.pathname.match(/^\/store\/([^/]+)\/?$/);
+  if (match?.[1]) {
+    try {
+      return slugifyStore(decodeURIComponent(match[1]));
+    } catch {
+      return slugifyStore(match[1]);
+    }
+  }
+  return "";
+}
 
+export default function PublicStorePage() {
+  const [slug, setSlug] = useState<string | null>(null);
   const [lang, setLang] = useState<Lang>("en");
   const [profile, setProfile] = useState<PublicStoreProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -127,13 +139,24 @@ export default function PublicStorePage() {
   const c = COPY[lang];
 
   useEffect(() => {
+    setSlug(readSlugFromWindow());
+  }, []);
+
+  useEffect(() => {
+    if (slug === null) return;
+    if (!slug) {
+      setProfile(null);
+      setLoading(false);
+      return;
+    }
+    const activeSlug = slug;
     let cancelled = false;
     async function load() {
       setLoading(true);
       try {
         if (isSupabaseConfigured()) {
           const client = getSupabaseBrowserClient();
-          const { data, error } = await client.rpc("get_public_store", { p_slug: slug });
+          const { data, error } = await client.rpc("get_public_store", { p_slug: activeSlug });
           if (!cancelled && !error && data && data.store) {
             const st = data.store as Record<string, string | null>;
             const items = Array.isArray(data.items)
@@ -141,7 +164,7 @@ export default function PublicStorePage() {
               : [];
             setProfile({
               pharmacy_id: st.pharmacy_id ?? "",
-              slug: st.slug ?? slug,
+              slug: st.slug ?? activeSlug,
               enabled: true,
               mode: st.mode === "hospital" ? "hospital" : "retail",
               store_name: st.store_name ?? "Medical Store",
@@ -166,7 +189,7 @@ export default function PublicStorePage() {
         /* fall back cleanly to local preview/demo store */
       }
       if (!cancelled) {
-        setProfile(loadLocalPublicStoreBySlug(slug));
+        setProfile(loadLocalPublicStoreBySlug(activeSlug));
         setLoading(false);
       }
     }
