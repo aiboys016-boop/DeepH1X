@@ -95,6 +95,7 @@ function createOfflineStubClient(): SupabaseClient {
       return { data: { user: null, session: null }, error: notConfiguredError };
     },
     signUp: async () => ({ data: { user: null, session: null }, error: notConfiguredError }),
+    signInWithOAuth: async () => ({ data: { provider: "google", url: "" }, error: notConfiguredError }),
     resend: async () => ({ data: null, error: notConfiguredError }),
     resetPasswordForEmail: async () => ({ data: null, error: notConfiguredError }),
     updateUser: async () => ({ data: { user: null }, error: notConfiguredError }),

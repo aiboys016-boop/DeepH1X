@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import InstallAppButton from "@/components/deeph1x/install-app-button";
+import BackupCard from "@/components/deeph1x/backup-card";
 
 interface PharmacyForm {
   name: string;
@@ -286,6 +288,11 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      <div className="mt-5 space-y-5">
+        <InstallAppButton variant="card" />
+        <BackupCard pharmacy={currentPharmacy} />
+      </div>
 
       <Card className="mt-5">
         <CardHeader>

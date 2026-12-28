@@ -162,5 +162,15 @@
   }
   #print-sheet thead { display: table-header-group; }
   #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-qr-sheet, #print-qr-sheet * { visibility: visible; }
+  #print-qr-sheet {
+    page: qr-portrait;
+    position: absolute !important;
+    inset: 0 !important;
+    margin: 24px auto !important;
+    max-width: 170mm !important;
+    box-shadow: none !important;
+  }
   @page { size: A4 landscape; margin: 10mm; }
+  @page qr-portrait { size: A4 portrait; margin: 12mm; }
 }

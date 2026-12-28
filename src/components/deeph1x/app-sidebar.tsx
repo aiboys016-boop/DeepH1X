@@ -10,6 +10,7 @@ import {
   NotebookPen,
   AlertTriangle,
   PlusCircle,
+  QrCode,
   Scale,
   Settings,
   ShieldCheck,
@@ -31,6 +32,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import useAuth from "@/hooks/use-auth";
 import { useLanguage } from "@/lib/i18n";
 import { can } from "@/lib/roles";
+import InstallAppButton from "@/components/deeph1x/install-app-button";
 
 const DAILY_NAV = [
   { key: "navDashboard", url: "/", icon: BarChart3, color: "text-sky-300" },
@@ -41,6 +43,7 @@ const DAILY_NAV = [
 const MORE_NAV = [
   { key: "navXStock", url: "/xstock", icon: Scale, color: "text-rose-300" },
   { key: "navCustomReg", url: "/registers", icon: NotebookPen, color: "text-emerald-300" },
+  { key: "navPublicPage", url: "/public-page", icon: QrCode, color: "text-cyan-300" },
 ];
 
 const OWNER_NAV = { url: "/owner", label: "Inspection Check", icon: AlertTriangle, color: "text-red-300" };
@@ -166,6 +169,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <InstallAppButton variant="sidebar" />
         <SidebarSeparator />
         <SidebarMenu>
           <SidebarMenuItem>

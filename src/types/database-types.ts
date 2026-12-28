@@ -18,6 +18,14 @@ export interface PharmaciesTable {
   subscription_expires_at: string | null;
   is_active: number | null;
   logo_url: string | null;
+  public_slug?: string | null;
+  public_enabled?: number | null;
+  public_mode?: string | null;
+  license_holder_name?: string | null;
+  pharmacist_name?: string | null;
+  pharmacist_reg_no?: string | null;
+  pharmacist_photo_url?: string | null;
+  public_stock_updated_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -140,6 +148,21 @@ export interface PrescriptionsTable {
   created_at: string;
 }
 
+export interface PublicStockItemsTable {
+  id: string;
+  pharmacy_id: string;
+  brand_name: string;
+  generic_name: string | null;
+  manufacturer: string | null;
+  pack_size: string | null;
+  qty_available: number;
+  mrp: number | null;
+  ptr: number | null;
+  ptc: number | null;
+  in_stock: number;
+  updated_at: string;
+}
+
 export interface AuditLogTable {
   id: string;
   pharmacy_id: string;
@@ -161,5 +184,6 @@ export interface DeepH1XDatabase {
   h1_entries: H1EntriesTable;
   x_entries: XEntriesTable;
   prescriptions: PrescriptionsTable;
+  public_stock_items: PublicStockItemsTable;
   audit_log: AuditLogTable;
 }

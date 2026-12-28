@@ -17,6 +17,14 @@ const pharmacies = new Table(
     subscription_expires_at: column.text,
     is_active: column.integer,
     logo_url: column.text,
+    public_slug: column.text,
+    public_enabled: column.integer,
+    public_mode: column.text,
+    license_holder_name: column.text,
+    pharmacist_name: column.text,
+    pharmacist_reg_no: column.text,
+    pharmacist_photo_url: column.text,
+    public_stock_updated_at: column.text,
     created_at: column.text,
     updated_at: column.text,
   },
@@ -164,6 +172,23 @@ const prescriptions = new Table(
   { indexes: { pharmacy_idx: ["pharmacy_id"] } }
 );
 
+const public_stock_items = new Table(
+  {
+    pharmacy_id: column.text,
+    brand_name: column.text,
+    generic_name: column.text,
+    manufacturer: column.text,
+    pack_size: column.text,
+    qty_available: column.integer,
+    mrp: column.real,
+    ptr: column.real,
+    ptc: column.real,
+    in_stock: column.integer,
+    updated_at: column.text,
+  },
+  { indexes: { pharmacy_idx: ["pharmacy_id"] } }
+);
+
 const audit_log = new Table(
   {
     pharmacy_id: column.text,
@@ -187,5 +212,6 @@ export const AppSchema = new Schema({
   h1_entries,
   x_entries,
   prescriptions,
+  public_stock_items,
   audit_log,
 });

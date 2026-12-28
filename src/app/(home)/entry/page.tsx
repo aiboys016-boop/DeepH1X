@@ -764,6 +764,11 @@ export default function EntryPage() {
                   <span className="text-xs font-normal text-muted-foreground">(optional)</span>
                 </Label>
                 <Input id="paddr" className="mt-1.5" placeholder="e.g. City Clinic, Bareilly (optional)" value={form.prescriber_address} onChange={set("prescriber_address")} />
+                {!form.prescriber_address.trim() && (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    Rule 65(3)(1)(c): Prescriber address is recommended for Drug Inspector prints.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -816,6 +821,11 @@ export default function EntryPage() {
                   <span className="text-xs font-normal text-muted-foreground">(optional)</span>
                 </Label>
                 <Input id="pataddr" className="mt-1.5" placeholder="e.g. 15 Civil Lines, Bareilly (optional)" value={form.patient_address} onChange={set("patient_address")} />
+                {!form.patient_address.trim() && (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    Rule 65(3)(1)(d): Patient address is recommended for Drug Inspector prints.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>

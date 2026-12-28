@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 import { emailProblem, normalizeEmail } from "@/lib/email";
+import GoogleAuthButton from "@/components/deeph1x/google-auth-button";
 
 // Demo login is OFF unless explicitly enabled at build time (local offline preview only).
 // Credentials are never hardcoded in source or compiled into production bundles.
@@ -90,7 +91,8 @@ export default function LoginPage() {
           Schedule H1 + X compliance register — offline-first at the counter.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <GoogleAuthButton label="Continue with Google" onError={setError} />
         <form onSubmit={(e) => signIn(e)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">Email</Label>

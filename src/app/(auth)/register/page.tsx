@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client";
 import { emailProblem, emailTypoSuggestion, normalizeEmail } from "@/lib/email";
 import { passwordProblem } from "@/lib/password";
+import GoogleAuthButton from "@/components/deeph1x/google-auth-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -144,7 +145,8 @@ export default function RegisterPage() {
           Register your store to start a 7-day free trial of the H1 + X register. No card required.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <GoogleAuthButton label="Start 7-day trial with Google" onError={setError} />
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="name">Full name</Label>
